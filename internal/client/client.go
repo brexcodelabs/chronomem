@@ -16,6 +16,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/brexcodelabs/chronomem/internal/anchor"
 )
 
 const (
@@ -163,15 +165,39 @@ func (e *StatusError) Error() string {
 }
 
 type Place struct {
-	Ctx       string `json:"ctx"`
-	ProjectID string `json:"project_id"`
-	Project   string `json:"project"`
-	ModuleID  string `json:"module_id"`
-	Module    string `json:"module"`
-	Epoch     int64  `json:"epoch"`
-	Created   bool   `json:"created"`
-	SimilarTo string `json:"similar_to"`
-	Index     *Index `json:"index"` // nil quando a cópia informada em Known ainda vale
+	Ctx       string          `json:"ctx"`
+	ProjectID string          `json:"project_id"`
+	Project   string          `json:"project"`
+	ModuleID  string          `json:"module_id"`
+	Module    string          `json:"module"`
+	Epoch     int64           `json:"epoch"`
+	Created   bool            `json:"created"`
+	SimilarTo string          `json:"similar_to"`
+	Index     *Index          `json:"index"`   // nil quando a cópia informada em Known ainda vale
+	Anchors   []WatchedAnchor `json:"anchors"` // acompanham o índice
+}
+
+// WatchedAnchor é um trecho de código que esta máquina confere. Mine diz que ela já viu o trecho.
+type WatchedAnchor struct {
+	ID      string       `json:"id"`
+	Path    string       `json:"path"`
+	Snippet string       `json:"snippet"`
+	State   anchor.State `json:"state"`
+	Mine    bool         `json:"mine"`
+}
+
+type AnchorReport struct {
+	ID      string       `json:"id"`
+	State   anchor.State `json:"state"`
+	Path    string       `json:"path"`
+	Snippet string       `json:"snippet"`
+}
+
+func (a *API) ReportAnchors(ctx context.Context, ctxID string, reports []AnchorReport) error {
+	return a.call(ctx, http.MethodPost, "/v1/anchors", struct {
+		Ctx     string         `json:"ctx"`
+		Anchors []AnchorReport `json:"anchors"`
+	}{ctxID, reports}, nil)
 }
 
 type Index struct {
@@ -287,6 +313,9 @@ func (a *API) call(ctx context.Context, method, route string, in, out any) error
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxResponse))
 	if err != nil {
 		return fmt.Errorf("ler resposta do servidor: %w", err)
+	}
+	if res.StatusCode == http.StatusNoContent {
+		return nil
 	}
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusAccepted {
 		var problem struct {

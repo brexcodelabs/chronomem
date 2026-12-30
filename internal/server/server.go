@@ -62,6 +62,7 @@ func New(st *store.Store, log *slog.Logger, publicURL, version string, panel htt
 	mux.Handle("GET /v1/me", protect(http.HandlerFunc(s.me)))
 	mux.Handle("POST /v1/sessions", protect(http.HandlerFunc(s.startSession)))
 	mux.Handle("POST /v1/episodes", protect(http.HandlerFunc(s.addEpisode)))
+	mux.Handle("POST /v1/anchors", protect(http.HandlerFunc(s.reportAnchors)))
 	mux.Handle("POST /v1/links", protect(http.HandlerFunc(s.link)))
 	if panel != nil {
 		mux.Handle("/review", panel)
@@ -169,7 +170,8 @@ type placeResponse struct {
 type sessionResponse struct {
 	Ctx string `json:"ctx"`
 	placeResponse
-	Index *indexOutput `json:"index,omitempty"` // ausente quando a cópia do cliente ainda vale
+	Index   *indexOutput          `json:"index,omitempty"`   // ausente quando a cópia do cliente ainda vale
+	Anchors []store.WatchedAnchor `json:"anchors,omitempty"` // trechos que a máquina confere; acompanham o índice
 }
 
 func toPlaceResponse(p store.Place) placeResponse {
@@ -233,8 +235,38 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		}
 		full := toIndexOutput(sess, index)
 		out.Index = &full
+		if out.Anchors, err = s.store.WatchedAnchors(r.Context(), sess, id); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+type anchorsRequest struct {
+	Ctx     string               `json:"ctx"`
+	Anchors []store.AnchorReport `json:"anchors"`
+}
+
+func (s *Server) reportAnchors(w http.ResponseWriter, r *http.Request) {
+	var req anchorsRequest
+	id, ok := s.begin(w, r, &req)
+	if !ok {
+		return
+	}
+	sess, err := s.store.Session(r.Context(), id, req.Ctx)
+	if errors.Is(err, store.ErrSessionExpired) {
+		writeError(w, http.StatusNotFound, "ctx desconhecido ou expirado")
+		return
+	}
+	if err == nil {
+		err = s.store.ReportAnchors(r.Context(), sess, id, req.Anchors)
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type linkRequest struct {

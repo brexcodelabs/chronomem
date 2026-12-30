@@ -87,6 +87,19 @@ As propostas ficam em `https://mem.exemplo.com/review`, com senha e código do c
 
 Proposta sem decisão expira em 14 dias.
 
+### Quando o código muda
+
+Cada regra guarda até 3 trechos do código que a cumpre. No início da sessão, a máquina confere só os arquivos que mudaram:
+
+| O que aconteceu | Resultado |
+|---|---|
+| Formatação, comentário em linha própria, arquivo ou pasta com outro nome | Nada a fazer; o caminho é atualizado sozinho |
+| O trecho mudou ou sumiu | O agente recebe um aviso de `DRIFT`, e o painel mostra antes e agora |
+
+No painel, **Ainda vale** passa a vigiar o código atual. Se o trecho sumiu, a regra continua, sem vigia. Mensagem de erro ou nome de variável alterado dentro do trecho também avisa.
+
+Uma pasta de projeto sem Git que mudou de nome continua no mesmo projeto se 90% dos arquivos estiverem iguais. Senão, rode `chronomem link --project nome`.
+
 ## 4. Atualizar
 
 ```bash
@@ -108,7 +121,19 @@ systemctl start chronomem-backup && ./backup/restore-test.sh
 
 Rode `restore-test.sh` uma vez por mês. Ele restaura em um Postgres descartável e não toca no banco real.
 
-## 6. Restaurar de verdade
+## 6. Apagar um segredo que passou
+
+O filtro não pega tudo. Digite o texto que vazou, ache o episódio e apague:
+
+```bash
+read -rs TEXTO && printf '%s\n' "$TEXTO" | docker compose run --rm -T migrate purge --find; unset TEXTO
+docker compose run --rm migrate purge ID              # mostra o que sairia
+docker compose run --rm migrate purge --confirm ID
+```
+
+Sai o texto do episódio e todo item que só ele sustentava, mesmo aprovado. O comando também diz quais cópias de segurança apagar. **Troque a credencial de qualquer forma.**
+
+## 7. Restaurar de verdade
 
 **Apaga o banco atual.** O papel do servidor não vem na cópia; o `migrate` o recria.
 

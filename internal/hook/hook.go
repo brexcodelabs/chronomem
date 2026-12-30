@@ -156,6 +156,10 @@ func (r *Runner) turnFile(agent, session, suffix string) string {
 	return filepath.Join(r.dir, "turns", hash(agent, session)[:32]+suffix)
 }
 
+func (r *Runner) indexFile(agent, root string) string {
+	return filepath.Join(r.dir, "index", hash(agent, root)[:32]+".json")
+}
+
 func (r *Runner) latestFile(root string) string {
 	return filepath.Join(r.dir, "roots", hash(root)[:32]+".gz")
 }
@@ -266,34 +270,49 @@ func (r *Runner) sessionStart(ctx context.Context, agent string, ev Event) (stri
 	if err != nil {
 		return "", err
 	}
-	text, reached, err := r.loadIndex(ctx, agent, ev.Session, folder, root)
-	problems := []error{err}
+	renameErr := r.followRename(ctx, agent, folder, root)
+	problems := []error{renameErr}
+	text, place, reached, err := r.loadIndex(ctx, agent, ev.Session, folder, root)
+	problems = append(problems, err)
 	// Compactação acontece no meio de um turno: ele continua aberto.
 	if ev.Source != "compact" {
 		problems = append(problems, r.closeOrphans(ctx, agent, ev.Session))
+	}
+	if text != "" {
+		if renameErr == nil { // com erro, a pasta segue desconhecida e a próxima sessão tenta de novo
+			problems = append(problems, r.rememberRoot(root))
+		}
+		now, err := r.scan(ctx, root, warmBudget)
+		problems = append(problems, err)
+		if err == nil && reached {
+			changed, err := r.checkAnchors(ctx, agent, root, place, now)
+			problems = append(problems, err)
+			if changed {
+				// O alerta precisa aparecer nesta sessão, não na próxima.
+				if again, _, _, err := r.loadIndex(ctx, agent, ev.Session, folder, root); err == nil {
+					text = again
+				}
+			}
+		}
+		problems = append(problems, r.collect())
 	}
 	if reached {
 		_, err := r.flush(ctx)
 		problems = append(problems, err)
 	}
-	if text != "" {
-		problems = append(problems, r.rememberRoot(root))
-		_, err := r.scan(ctx, root, warmBudget)
-		problems = append(problems, err, r.collect())
-	}
 	return text, errors.Join(problems...)
 }
 
 // loadIndex busca o índice ou usa a cópia em disco. A cópia é por agente porque o ctx pertence ao token.
-func (r *Runner) loadIndex(ctx context.Context, agent, session string, folder client.Folder, root string) (text string, reached bool, err error) {
-	file := filepath.Join(r.dir, "index", hash(agent, root)[:32]+".json")
+func (r *Runner) loadIndex(ctx context.Context, agent, session string, folder client.Folder, root string) (text string, place client.Place, reached bool, err error) {
+	file := r.indexFile(agent, root)
 	cache, err := readJSON[cachedIndex](file)
 	if err != nil {
 		cache = nil // cópia corrompida: busca de novo
 	}
 	api, err := r.api(agent)
 	if err != nil {
-		return "", false, err
+		return "", place, false, err
 	}
 	var known *client.Known
 	if cache != nil && cache.Place.Index != nil {
@@ -301,24 +320,24 @@ func (r *Runner) loadIndex(ctx context.Context, agent, session string, folder cl
 	}
 	netCtx, cancel := context.WithTimeout(ctx, networkBudget)
 	defer cancel()
-	place, err := api.StartSession(netCtx, session, folder, known)
+	place, err = api.StartSession(netCtx, session, folder, known)
 	var status *client.StatusError
 	if errors.As(err, &status) && status.Status == http.StatusUnprocessableEntity {
-		return "", true, err // a pasta não pode ser projeto; não é queda
+		return "", place, true, err // a pasta não pode ser projeto; não é queda
 	}
 	if err != nil {
 		if known == nil {
-			return unavailable, false, err
+			return unavailable, place, false, err
 		}
-		return renderIndex(cache.Place, *cache.Place.Index, cache.SavedAt), false, err
+		return renderIndex(cache.Place, *cache.Place.Index, cache.SavedAt), place, false, err
 	}
 	if place.Index == nil && known != nil {
-		place.Index = cache.Place.Index
+		place.Index, place.Anchors = cache.Place.Index, cache.Place.Anchors
 	}
 	if place.Index == nil {
-		return unavailable, true, errors.New("o servidor não enviou o índice")
+		return unavailable, place, true, errors.New("o servidor não enviou o índice")
 	}
-	return renderIndex(place, *place.Index, time.Time{}), true, writeJSON(file, cachedIndex{place, r.now()})
+	return renderIndex(place, *place.Index, time.Time{}), place, true, writeJSON(file, cachedIndex{place, r.now()})
 }
 
 func (r *Runner) prompt(ctx context.Context, agent string, ev Event) (string, error) {
@@ -576,7 +595,7 @@ func (r *Runner) collect() error {
 		}
 	}
 	var keep []*snapshot.Manifest
-	for _, pattern := range []string{"turns/*.base.gz", "roots/*.gz"} {
+	for _, pattern := range []string{"turns/*.base.gz", "roots/*.gz", "anchors/*.gz"} {
 		files, err := filepath.Glob(filepath.Join(r.dir, filepath.FromSlash(pattern)))
 		if err != nil {
 			return err

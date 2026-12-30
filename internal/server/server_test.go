@@ -571,3 +571,60 @@ func TestEpisodes(t *testing.T) {
 		}
 	}
 }
+
+func TestAnchors(t *testing.T) {
+	f := start(t)
+	token := f.token(t, "maquina-a", "codex")
+	boot := f.session(t, token, "s1", "/work/loja", nil)
+	other := f.session(t, token, "s2", "/work/outro", nil)
+	f.rule(t, boot["project_id"].(string), "cobranca.multa", "Multa", "Multa de 2%.", "2026-01-01")
+	id := f.scalar(t, `INSERT INTO code_anchors (lineage_id, module_id, rel_path, snippet)
+		SELECT lineage_id, $1::uuid, 'src/multa.ts', 'taxa = 2' FROM memory_items RETURNING id::text`, boot["module_id"])
+
+	fresh := f.session(t, token, "s1", "/work/loja", nil)
+	list, _ := fresh["anchors"].([]any)
+	if len(list) != 1 || list[0].(map[string]any)["path"] != "src/multa.ts" || list[0].(map[string]any)["mine"] != false {
+		t.Fatalf("âncoras = %v", fresh["anchors"])
+	}
+	known := map[string]any{"epoch": fresh["epoch"], "project_id": fresh["project_id"], "module_id": fresh["module_id"]}
+	if same := f.session(t, token, "s1", "/work/loja", known); same["anchors"] != nil {
+		t.Error("índice igual não precisa mandar as âncoras de novo")
+	}
+	send := func(ctx any, change map[string]any) int {
+		t.Helper()
+		one := map[string]any{"id": id, "state": "changed", "path": "src/multa.ts", "snippet": "taxa = 5 AKIA" + strings.Repeat("Q7", 8)}
+		for k, v := range change {
+			one[k] = v
+		}
+		status, _ := f.request(t, http.MethodPost, "/v1/anchors", token, "", map[string]any{"ctx": ctx, "anchors": []any{one}})
+		return status
+	}
+	state := func() string {
+		return f.scalar(t, `SELECT state || ' ' || rel_path || ' ' || coalesce(candidate, '-') FROM code_anchors`)
+	}
+	for name, change := range map[string]map[string]any{
+		"estado inventado": {"state": "aprovada"}, "id inventado": {"id": "x"}, "caminho absoluto": {"path": "/etc/passwd"},
+		"sobe de pasta": {"path": "../outro/a.ts"}, "caminho vazio": {"path": ""}, "sem trecho": {"snippet": ""}, "byte zero": {"path": "a\x00b"},
+		"trecho enorme": {"snippet": strings.Repeat("a b ", 1000)},
+	} {
+		if status := send(boot["ctx"], change); status != http.StatusUnprocessableEntity {
+			t.Errorf("%s = %d", name, status)
+		}
+	}
+	if status := send("cx_aaaaaaaaaaaaaaaa", nil); status != http.StatusNotFound {
+		t.Errorf("ctx inventado = %d", status)
+	}
+	if status := send(other["ctx"], nil); status != http.StatusNoContent || state() != "ok src/multa.ts -" {
+		t.Errorf("outro projeto mudou a âncora: %d %s", status, state())
+	}
+	if status := send(boot["ctx"], nil); status != http.StatusNoContent || state() != "changed src/multa.ts taxa = 5 [REDACTED:aws_key_id]" {
+		t.Errorf("mudança = %d %s", status, state())
+	}
+	index, _ := json.Marshal(f.session(t, token, "s1", "/work/loja", known)["index"])
+	if !strings.Contains(string(index), `"type":"drift"`) {
+		t.Errorf("índice sem alerta: %s", index)
+	}
+	if status := send(boot["ctx"], map[string]any{"state": "moved", "path": "app/multa.ts"}); status != http.StatusNoContent || state() != "moved app/multa.ts -" {
+		t.Errorf("mudou de lugar = %d %s", status, state())
+	}
+}

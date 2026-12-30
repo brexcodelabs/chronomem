@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/brexcodelabs/chronomem/db"
 	"github.com/brexcodelabs/chronomem/internal/dbtest"
 	"github.com/brexcodelabs/chronomem/internal/migrate"
@@ -21,10 +23,9 @@ import (
 	"github.com/brexcodelabs/chronomem/internal/store"
 )
 
-// Do hook ao banco, com o servidor de verdade: 3 agentes trabalhando ao mesmo tempo, 8 turnos cada,
-// com o servidor fora do ar em parte deles. Nenhum turno pode se perder ou se repetir.
-func TestHooksToDatabase(t *testing.T) {
-	const turns = 8
+// startServer sobe o servidor de verdade sobre um banco novo. dsn é o do dono do banco.
+func startServer(t *testing.T) (*httptest.Server, *store.Store, *pgx.Conn, string) {
+	t.Helper()
 	role := fmt.Sprintf("chronomem_app_%d", time.Now().UnixNano())
 	dbtest.DropRole(t, role)
 	cfg := dbtest.New(t)
@@ -47,6 +48,15 @@ func TestHooksToDatabase(t *testing.T) {
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
+	return srv, st, owner, fmt.Sprintf("postgres://%s:%s@%s:%d/%s", cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.Database)
+}
+
+// Do hook ao banco, com o servidor de verdade: 3 agentes trabalhando ao mesmo tempo, 8 turnos cada,
+// com o servidor fora do ar em parte deles. Nenhum turno pode se perder ou se repetir.
+func TestHooksToDatabase(t *testing.T) {
+	const turns = 8
+	srv, st, owner, _ := startServer(t)
+	ctx := context.Background()
 
 	home, err := os.UserHomeDir()
 	if err != nil {

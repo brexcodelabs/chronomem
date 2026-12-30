@@ -54,12 +54,13 @@ var templates = template.Must(template.New("panel").Funcs(template.FuncMap{
 
 // Mensagens fixas: a URL só carrega o código, então ninguém consegue escrever texto nesta página por um link.
 var notices = map[string]string{
-	"aprovada": "Proposta aprovada. Os agentes recebem o novo valor na próxima sessão.",
-	"recusada": "Proposta recusada. Nada mudou na memória.",
-	"retirada": "Item retirado da memória.",
-	"reenvio":  "Episódio devolvido à fila de extração.",
-	"decidida": "Esse item já tinha sido decidido. A lista abaixo está atualizada.",
-	"data":     "Data inválida. A proposta continua pendente.",
+	"aprovada":   "Proposta aprovada. Os agentes recebem o novo valor na próxima sessão.",
+	"recusada":   "Proposta recusada. Nada mudou na memória.",
+	"retirada":   "Item retirado da memória.",
+	"reancorada": "Regra mantida. O código atual passou a ser a referência.",
+	"reenvio":    "Episódio devolvido à fila de extração.",
+	"decidida":   "Esse item já tinha sido decidido. A lista abaixo está atualizada.",
+	"data":       "Data inválida. A proposta continua pendente.",
 }
 
 type Panel struct {
@@ -90,6 +91,9 @@ func New(st *store.Store, key *Key, origin string, paused func() string, log *sl
 	}))
 	mux.HandleFunc("POST /review/items/{id}/retract", p.act("retirada", func(r *http.Request) error {
 		return p.store.Retract(r.Context(), r.PathValue("id"))
+	}))
+	mux.HandleFunc("POST /review/items/{id}/reanchor", p.act("reancorada", func(r *http.Request) error {
+		return p.store.Reanchor(r.Context(), r.PathValue("id"))
 	}))
 	mux.HandleFunc("POST /review/episodes/{id}/retry", p.act("reenvio", func(r *http.Request) error {
 		return p.store.RetryEpisode(r.Context(), r.PathValue("id"))
@@ -126,6 +130,7 @@ type page struct {
 	Queue     store.QueueStatus
 	Proposals []store.Proposal
 	Active    []store.ActiveItem
+	Drifted   []store.ActiveItem // os de Active cujo código mudou
 }
 
 func (p *Panel) render(w http.ResponseWriter, r *http.Request, status int, data page) {
@@ -164,8 +169,15 @@ func (p *Panel) load(ctx context.Context) (page, error) {
 	if data.Proposals, err = p.store.Proposals(ctx); err != nil {
 		return page{}, err
 	}
-	data.Active, err = p.store.ActiveItems(ctx)
-	return data, err
+	if data.Active, err = p.store.ActiveItems(ctx); err != nil {
+		return page{}, err
+	}
+	for _, item := range data.Active {
+		if len(item.Drift) > 0 {
+			data.Drifted = append(data.Drifted, item)
+		}
+	}
+	return data, nil
 }
 
 func (p *Panel) login(w http.ResponseWriter, r *http.Request) {

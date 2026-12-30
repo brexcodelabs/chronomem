@@ -57,6 +57,30 @@
     {{else}}<p>Nada para decidir. Propostas novas aparecem aqui depois que os agentes terminam um turno.</p>{{end}}
   </section>
 
+  {{if .Drifted}}
+  <section aria-labelledby="drift">
+    <h2 id="drift">Código mudou <span class="count">{{len .Drifted}}</span></h2>
+    <p>O trecho que cumpria a regra está diferente. A regra continua valendo?</p>
+    {{range .Drifted}}
+    <article aria-labelledby="c{{.ID}}">
+      <p class="meta">{{.Project}}{{with .Module}} / {{.}}{{end}} · {{label .Kind}} · {{.Topic}}</p>
+      <h3 id="c{{.ID}}">[{{.Ref}}] {{.Title}}</h3>
+      <p>{{.Body}}</p>
+      {{range .Drift}}
+      <dl class="change code">
+        <div class="before"><dt>Antes, em {{.Path}}</dt><dd>{{.Was}}</dd></div>
+        <div class="after"><dt>Agora</dt><dd>{{with .Now}}{{.}}{{else}}O trecho não existe mais.{{end}}</dd></div>
+      </dl>
+      {{end}}
+      <form class="actions" method="post" action="/review/items/{{.ID}}/reanchor">
+        <button class="primary" aria-describedby="c{{.ID}}">Ainda vale</button>
+        <button class="danger" formaction="/review/items/{{.ID}}/retract" aria-describedby="c{{.ID}}">Retirar da memória</button>
+      </form>
+    </article>
+    {{end}}
+  </section>
+  {{end}}
+
   <section aria-labelledby="queue">
     <h2 id="queue">Extração</h2>
     <p>{{.Queue.Queued}} na fila. Gasto das últimas 24 horas: US$ {{money .Queue.SpentDay}}.</p>

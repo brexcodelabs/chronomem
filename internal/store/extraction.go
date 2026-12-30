@@ -172,6 +172,13 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 			return err
 		}
 	}
+	// Só a palavra do usuário troca a referência antiga. O diff sozinho não prova que a mudança foi intencional.
+	replace := item.Op == "CONFIRM" && origin == "user_prompt"
+	for i, a := range item.Anchors {
+		if _, err := tx.Exec(ctx, `SELECT add_anchor($1, $2, $3, $4, $5)`, *lineage, j.EpisodeID, a.Path, a.Snippet, replace && i == 0); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

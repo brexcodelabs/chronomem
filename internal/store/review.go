@@ -99,6 +99,14 @@ type ActiveItem struct {
 	Approved    bool
 	NeedsReview bool
 	ValidFrom   time.Time
+	Drift       []Drift
+}
+
+// Drift é um trecho de código que não bate mais com a regra. Now é nil quando ele sumiu.
+type Drift struct {
+	Path string  `json:"path"`
+	Was  string  `json:"was"`
+	Now  *string `json:"now"`
 }
 
 func (s *Store) ActiveItems(ctx context.Context) ([]ActiveItem, error) {
@@ -106,11 +114,14 @@ func (s *Store) ActiveItems(ctx context.Context) ([]ActiveItem, error) {
 	defer cancel()
 	rows, err := s.pool.Query(ctx, `
 		SELECT m.id::text, m.ref, p.slug, pm.name, t.key, m.kind::text, m.title, m.body, m.approved_by IS NOT NULL, m.needs_review,
-		       lower(m.valid_during)
+		       lower(m.valid_during),
+		       coalesce((SELECT jsonb_agg(jsonb_build_object('path', c.rel_path, 'was', c.snippet, 'now', c.candidate) ORDER BY c.rel_path, c.id)
+		                   FROM code_anchors c WHERE c.lineage_id = m.lineage_id AND c.state IN ('changed', 'missing')), '[]')
 		  FROM memory_items m JOIN projects p ON p.id = m.project_id JOIN topics t ON t.id = m.topic_id
 		  LEFT JOIN project_modules pm ON pm.id = m.module_id
 		 WHERE m.status = 'active' AND upper_inf(m.recorded_during) AND upper_inf(m.valid_during)
-		 ORDER BY p.slug, m.kind, m.ref LIMIT $1`, maxActiveRows)
+		 ORDER BY EXISTS (SELECT 1 FROM code_anchors c WHERE c.lineage_id = m.lineage_id AND c.state IN ('changed', 'missing')) DESC,
+		          p.slug, m.kind, m.ref LIMIT $1`, maxActiveRows)
 	if err != nil {
 		return nil, fmt.Errorf("ler memória: %w", err)
 	}

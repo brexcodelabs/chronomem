@@ -55,6 +55,21 @@ type Store struct{ dir string }
 
 func NewStore(dir string) *Store { return &Store{dir} }
 
+// List devolve tamanho e data de cada arquivo, sem ler conteúdo.
+func (s *Store) List(ctx context.Context, root string) (*Manifest, error) {
+	paths, err := list(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	out := &Manifest{ScannedAt: time.Now().UnixNano(), Partial: true, Files: make(map[string]Entry, len(paths))}
+	for _, rel := range paths {
+		if info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && info.Mode().IsRegular() {
+			out.Files[rel] = Entry{Size: info.Size(), MTime: info.ModTime().UnixNano()}
+		}
+	}
+	return out, nil
+}
+
 // Scan lê só o que mudou desde prev. Com o prazo vencido devolve o que conseguiu, marcado como Partial;
 // a próxima chamada continua de onde parou.
 func (s *Store) Scan(ctx context.Context, root string, prev *Manifest) (*Manifest, error) {
@@ -140,7 +155,8 @@ func (s *Store) put(hash string, body []byte) error {
 	return WriteFile(file, packed.Bytes(), false)
 }
 
-func (s *Store) get(e Entry) (string, bool) {
+// Text devolve o conteúdo guardado de um arquivo. false: binário, grande demais ou já limpo do disco.
+func (s *Store) Text(e Entry) (string, bool) {
 	if !e.Text {
 		return "", false
 	}
@@ -242,7 +258,7 @@ func (s *Store) change(p, status string, old, now Entry) Change {
 		if e.Text && e.Hash == "" {
 			return "", true // o lado que não existe
 		}
-		return s.get(e)
+		return s.Text(e)
 	}
 	oldText, okOld := read(old)
 	newText, okNew := read(now)

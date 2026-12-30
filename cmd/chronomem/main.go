@@ -32,6 +32,7 @@ Servidor
   healthcheck    confere se o servidor local responde
   token          create, list ou revoke
   review-key     cria a senha e o código do painel de revisão
+  purge          apaga o texto de um episódio e o que só ele sustentava
   doctor         confere banco, endpoints ZDR e extração
 
 Máquina com os agentes
@@ -65,6 +66,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, in io.R
 		return runToken(ctx, rest, getenv, out)
 	case "review-key":
 		return runReviewKey(rest, in, out, os.Stderr)
+	case "purge":
+		return runPurge(ctx, rest, getenv, in, out)
 	case "login":
 		return runLogin(ctx, rest, getenv, in, out)
 	case "link":

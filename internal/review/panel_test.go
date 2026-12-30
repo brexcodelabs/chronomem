@@ -226,3 +226,33 @@ func TestLoginLimitAndSessionExpiry(t *testing.T) {
 		t.Error("a sessão não venceu")
 	}
 }
+
+func TestPanelDrift(t *testing.T) {
+	f, k, b := openPanel(t)
+	id := propose(t, f, "Multa de 2%")
+	if err := f.Store.Approve(t.Context(), id, time.Time{}, false); err != nil {
+		t.Fatal(err)
+	}
+	f.Text(t, `INSERT INTO code_anchors (lineage_id, module_id, rel_path, snippet, candidate, state)
+		SELECT $1::uuid, id, 'src/<b>.ts', 'taxa = 2', 'taxa = 5', 'changed' FROM project_modules RETURNING state::text`, id)
+	login := url.Values{"password": {password}, "code": {k.code(uint64(time.Now().Unix()) / totpStep)}}
+	_, body := b.post(t, "/review/login", login, b.url)
+	for _, want := range []string{"Código mudou", "src/&lt;b&gt;.ts", "taxa = 2", "taxa = 5", "Ainda vale"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("falta %q no painel", want)
+		}
+	}
+	reanchor := "/review/items/" + id + "/reanchor"
+	if code, _ := b.post(t, reanchor, nil, "https://golpe.example"); code != http.StatusForbidden {
+		t.Errorf("outro site reancorou: %d", code)
+	}
+	if _, body := b.post(t, reanchor, nil, b.url); !strings.Contains(body, "Regra mantida") || strings.Contains(body, "Código mudou") {
+		t.Error("o alerta continuou depois de manter a regra")
+	}
+	if got := f.Text(t, `SELECT snippet || ' ' || state FROM code_anchors`); got != "taxa = 5 ok" {
+		t.Errorf("âncora = %s", got)
+	}
+	if _, body := b.post(t, reanchor, nil, b.url); !strings.Contains(body, "já tinha sido decidido") {
+		t.Error("segundo clique sem aviso")
+	}
+}

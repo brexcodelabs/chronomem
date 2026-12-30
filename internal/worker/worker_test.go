@@ -214,6 +214,51 @@ func TestConfirmContradictAndSimilar(t *testing.T) {
 	}
 }
 
+// A âncora acompanha o item. Só uma confirmação vinda do usuário troca a referência que já não batia.
+func TestAnchorsFollowTheItem(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	diff := func(line string) string {
+		return "--- a/src/multa.ts\n+++ b/src/multa.ts\n@@ -1 +1 @@\n-antes\n+" + line + "\n"
+	}
+	snippet := func(line string) []any { return []any{map[string]any{"path": "src/multa.ts", "snippet": line}} }
+	const old, now = "if (valor >= 100) cobrar()", "if (valor >= 100) cobrarMulta(valor)"
+	const anchors = `SELECT string_agg(snippet || ':' || state || ':' || (machine_id IS NOT NULL), ' | ') FROM code_anchors`
+
+	model.answer = says(t, item{"anchors": snippet(old)})
+	e := turn
+	e.Diff = diff(old)
+	f.Turn(t, e)
+	w.step(ctx)
+	approveAll(t, f)
+	if got := f.Text(t, anchors); got != "if ( valor > = 100 ) cobrar ( ):ok:true" {
+		t.Fatalf("âncora = %s", got)
+	}
+	report := func(state string) {
+		t.Helper()
+		id := f.Text(t, `SELECT id::text FROM code_anchors`)
+		if err := f.Store.ReportAnchors(ctx, f.Session, f.ID, []store.AnchorReport{{ID: id, State: state, Path: "src/multa.ts"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report("missing")
+	confirm := item{"op": "CONFIRM", "target_ref": 1, "anchors": snippet(now), "evidence": quote("diff", now)}
+	model.answer = says(t, confirm)
+	e.Diff = diff(now)
+	f.Turn(t, e)
+	w.step(ctx)
+	if got := f.Text(t, `SELECT needs_review::text FROM memory_items`); got != "true" {
+		t.Error("o diff sozinho calou o alerta")
+	}
+	confirm["evidence"] = quote("pedido", "a multa vale a partir de 100")
+	model.answer = says(t, confirm)
+	f.Turn(t, e)
+	w.step(ctx)
+	if got := f.Text(t, anchors) + " " + f.Text(t, `SELECT needs_review::text FROM memory_items`); got != "if ( valor > = 100 ) cobrarMulta ( valor ):ok:true false" {
+		t.Errorf("depois de o usuário confirmar: %s", got)
+	}
+}
+
 func TestFailures(t *testing.T) {
 	f, model, w := setup(t)
 	ctx := t.Context()
@@ -324,6 +369,9 @@ func TestAppRoleCannotBypass(t *testing.T) {
 		`INSERT INTO item_evidence SELECT lineage_id, episode_id, 'user_prompt', 'citação falsa' FROM item_evidence`,
 		`DELETE FROM review_events`,
 		`SELECT clear_contradictions(uuidv7(), 'x')`,
+		`SELECT refresh_needs_review(uuidv7(), 'x')`,
+		`UPDATE code_anchors SET state = 'ok'`,
+		`SELECT * FROM purge_episode(uuidv7())`,
 		`CREATE OR REPLACE FUNCTION initial_status(p_kind item_kind, p_origin trust_origin, p_changes_existing boolean) RETURNS item_status LANGUAGE sql AS $$ SELECT 'active'::item_status $$`,
 	} {
 		if _, err := conn.Exec(t.Context(), sql); err == nil {

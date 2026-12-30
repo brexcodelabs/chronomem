@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/brexcodelabs/chronomem/internal/anchor"
 	"github.com/brexcodelabs/chronomem/internal/llm"
 )
 
@@ -149,6 +151,7 @@ const (
 	maxTitle      = 120
 	maxBody       = 4000
 	maxItems      = 12
+	maxAnchors    = 3
 )
 
 var topicFormat = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){0,4}$`)
@@ -229,7 +232,45 @@ func (it Item) verify(e Episode) (Item, error) {
 	} else if it.TargetRef == nil || !hasRef(e.ActiveFacts, *it.TargetRef) {
 		it.Op, it.TargetRef, it.Doubtful = "ADD", nil, true
 	}
+	it.Anchors = e.anchors(it.Anchors)
 	return it, nil
+}
+
+// anchors guarda só trechos que o diff deixou no arquivo, já normalizados. Âncora ruim não derruba o item: ele só fica sem vigia.
+func (e Episode) anchors(raw []Anchor) []Anchor {
+	files := diffText(e.Diff)
+	var out []Anchor
+	for _, a := range raw {
+		a.Path = strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(a.Path), "b/"), "./")
+		a.Snippet = anchor.Normalize(withoutNUL(a.Snippet))
+		if len([]rune(a.Snippet)) > anchor.MaxSnippet || anchor.Weak(a.Snippet) || strings.Contains(a.Snippet, "[ REDACTED") {
+			continue
+		}
+		text, ok := files[a.Path]
+		if !ok || !anchor.Parse(text).Contains(anchor.New(a.Path, a.Snippet)) || slices.Contains(out, a) {
+			continue
+		}
+		if out = append(out, a); len(out) == maxAnchors {
+			break
+		}
+	}
+	return out
+}
+
+// diffText devolve, por arquivo, as linhas que o diff mostra depois da mudança.
+func diffText(diff string) map[string]string {
+	out := map[string]string{}
+	current, previous := "", ""
+	for line := range strings.Lines(diff) {
+		switch {
+		case strings.HasPrefix(line, "+++ ") && strings.HasPrefix(previous, "--- "):
+			current = strings.TrimPrefix(strings.TrimSpace(line[4:]), "b/")
+		case current != "" && (line[0] == '+' || line[0] == ' '):
+			out[current] += line[1:]
+		}
+		previous = line
+	}
+	return out
 }
 
 func (e Episode) supports(ev Evidence) error {
