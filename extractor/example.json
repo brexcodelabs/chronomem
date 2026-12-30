@@ -1,0 +1,34 @@
+{
+  "discard_reason": null,
+  "items": [
+    {
+      "op": "SUPERSEDE",
+      "target_ref": 12,
+      "kind": "BUSINESS_RULE",
+      "topic_key": "cobranca.multa",
+      "single_value": true,
+      "scope": "project",
+      "title": "Multa por atraso a partir de R$ 100",
+      "body": "Títulos vencidos com valor igual ou maior que R$ 100 recebem multa de 2%.",
+      "reason": "Contrato novo",
+      "valid_from": null,
+      "confidence": 0.95,
+      "evidence": [
+        {
+          "source": "pedido",
+          "quote": "a multa agora vale a partir de 100 reais, inclusive"
+        },
+        {
+          "source": "diff",
+          "quote": "if (valor >= 100) {"
+        }
+      ],
+      "anchors": [
+        {
+          "path": "src/multa.ts",
+          "snippet": "if (valor >= 100) {"
+        }
+      ]
+    }
+  ]
+}

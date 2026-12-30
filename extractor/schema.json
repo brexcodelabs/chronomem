@@ -1,0 +1,141 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "discard_reason",
+    "items"
+  ],
+  "properties": {
+    "discard_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "target_ref",
+          "kind",
+          "topic_key",
+          "single_value",
+          "scope",
+          "title",
+          "body",
+          "reason",
+          "valid_from",
+          "confidence",
+          "evidence",
+          "anchors"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "ADD",
+              "CONFIRM",
+              "SUPERSEDE",
+              "CONTRADICTS"
+            ]
+          },
+          "target_ref": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BUSINESS_RULE",
+              "ARCHITECTURE",
+              "FEATURE",
+              "BUGFIX_LESSON"
+            ]
+          },
+          "topic_key": {
+            "type": "string"
+          },
+          "single_value": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "module",
+              "project"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source",
+                "quote"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "pedido",
+                    "diff",
+                    "resposta_do_agente"
+                  ]
+                },
+                "quote": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "anchors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "snippet"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

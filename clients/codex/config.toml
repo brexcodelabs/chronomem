@@ -1,0 +1,8 @@
+[mcp_servers.chronomem]
+url = "https://mem.exemplo.com/mcp"
+http_headers_helper = "chronomem auth-headers --agent codex"
+startup_timeout_sec = 5
+tool_timeout_sec = 15
+required = false
+enabled_tools = ["mem_index", "mem_search", "mem_timeline", "mem_get", "mem_evidence", "mem_record_episode"]
+default_tools_approval_mode = "writes"
