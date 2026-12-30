@@ -1,0 +1,46 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      db:
+        image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+        env:
+          POSTGRES_PASSWORD: teste
+        ports: ["127.0.0.1:55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      CHRONOMEM_TEST_DATABASE_URL: postgres://postgres:teste@127.0.0.1:55432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: go.mod }
+      - name: Formatação
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go mod tidy -diff
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - name: Compila sem cgo nos sistemas dos clientes
+        run: |
+          for alvo in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do
+            CGO_ENABLED=0 GOOS=${alvo%/*} GOARCH=${alvo#*/} go build -trimpath -o /dev/null ./cmd/chronomem
+          done
+      - name: Compose e scripts
+        run: |
+          mkdir -p deploy/secrets
+          touch deploy/secrets/{db_password,openrouter_key,review_key,tunnel_token}
+          CHRONOMEM_VERSION=ci CHRONOMEM_PUBLIC_URL=https://exemplo.invalid docker compose -f deploy/docker-compose.yml config --quiet
+          bash -n deploy/backup/*.sh clients/claude-code/mcp.sh
