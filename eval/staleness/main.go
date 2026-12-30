@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/brexcodelabs/chronomem/internal/llm"
 )
 
 type options struct {
@@ -27,6 +29,7 @@ type options struct {
 	work, state, out  string
 	directive         string
 	budget            float64
+	diagnose          bool
 }
 
 func main() {
@@ -42,6 +45,7 @@ func main() {
 	flag.StringVar(&o.directive, "directive", "directive.md", "instrução que o ChronoMem instala no agente")
 	flag.StringVar(&o.out, "out", "/out", "pasta do resultado")
 	flag.Float64Var(&o.budget, "budget", 3, "teto de gasto em dólares")
+	flag.BoolVar(&o.diagnose, "diagnose", false, "só extrai o primeiro turno de cada caso e mostra as recusas")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -118,6 +122,14 @@ func run(ctx context.Context, o options, key string, out io.Writer) (err error) 
 	defer local.Close()
 	base := "http://" + listener.Addr().String()
 
+	if o.diagnose {
+		api := llm.NewClaude("medidor")
+		api.BaseURL = base + "/chronomem/v1"
+		err := diagnose(ctx, api, cases, out)
+		spending, total, _ := meter.snapshot()
+		fmt.Fprintf(out, "%d chamadas, US$ %.4f\n", spending["chronomem"].Calls, total)
+		return err
+	}
 	ours, err := openChronomem(ctx, o.database, base+"/chronomem/v1", o.state, string(directive), log)
 	if err != nil {
 		return err
