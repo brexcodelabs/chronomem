@@ -4,10 +4,12 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -22,31 +24,80 @@ import (
 
 const usage = `uso: chronomem <comando>
 
-  migrate   aplica as migrações pendentes
-  doctor    confere banco, endpoints ZDR e extração`
+Servidor
+  migrate        aplica as migrações e as permissões do papel do servidor
+  serve          sobe o servidor MCP
+  healthcheck    confere se o servidor local responde
+  token          create, list ou revoke
+  doctor         confere banco, endpoints ZDR e extração
+
+Máquina com os agentes
+  login          grava o token de um agente
+  link           liga a pasta atual a um projeto
+  auth-headers   imprime o cabeçalho que o agente envia`
+
+var errAgent = errors.New("informe --agent claude-code, codex ou antigravity")
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, os.Args[1:], os.Getenv, os.Stdout); err != nil {
+	if err := run(ctx, os.Args[1:], os.Getenv, os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "chronomem:", err)
 		stop()
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, args []string, getenv func(string) string, out io.Writer) error {
-	if len(args) != 1 {
+func run(ctx context.Context, args []string, getenv func(string) string, in io.Reader, out io.Writer) error {
+	if len(args) == 0 {
 		return errors.New(usage)
 	}
-	switch args[0] {
+	name, rest := args[0], args[1:]
+	switch name {
+	case "serve":
+		return runServe(ctx, rest, getenv, out)
+	case "token":
+		return runToken(ctx, rest, getenv, out)
+	case "login":
+		return runLogin(ctx, rest, getenv, in, out)
+	case "link":
+		return runLink(ctx, rest, getenv, out)
+	case "auth-headers":
+		return runAuthHeaders(rest, getenv, out)
+	}
+	if len(rest) > 0 {
+		return errors.New(usage)
+	}
+	switch name {
 	case "migrate":
 		return runMigrate(ctx, getenv, out)
 	case "doctor":
 		return runDoctor(ctx, getenv, out)
+	case "healthcheck":
+		return runHealthcheck(ctx, getenv)
 	default:
-		return fmt.Errorf("comando desconhecido %q\n%s", args[0], usage)
+		return fmt.Errorf("comando desconhecido %q\n%s", name, usage)
 	}
+}
+
+func newFlags(name string) *flag.FlagSet {
+	flags := flag.NewFlagSet("chronomem "+name, flag.ContinueOnError)
+	flags.SetOutput(io.Discard) // o erro devolvido por parse já traz a causa
+	return flags
+}
+
+func parse(flags *flag.FlagSet, args []string, positional int) error {
+	err := flags.Parse(args)
+	if err == nil && flags.NArg() != positional {
+		err = fmt.Errorf("esperado(s) %d argumento(s), veio(vieram) %d", positional, flags.NArg())
+	}
+	if err != nil {
+		var help strings.Builder
+		flags.SetOutput(&help)
+		flags.PrintDefaults()
+		return fmt.Errorf("%s: %w\n%s", flags.Name(), err, help.String())
+	}
+	return nil
 }
 
 func runMigrate(ctx context.Context, getenv func(string) string, out io.Writer) error {
@@ -65,10 +116,24 @@ func runMigrate(ctx context.Context, getenv func(string) string, out io.Writer) 
 	for _, name := range applied {
 		fmt.Fprintln(out, "aplicada", name)
 	}
-	if err == nil && len(applied) == 0 {
+	if err != nil {
+		return err
+	}
+	if len(applied) == 0 {
 		fmt.Fprintln(out, "nada a aplicar")
 	}
-	return err
+	password, err := config.Secret(getenv, "CHRONOMEM_APP_PASSWORD_FILE")
+	if errors.Is(err, config.ErrNotSet) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := migrate.EnsureAppRole(ctx, conn, config.AppRole, password); err != nil {
+		return err
+	}
+	fmt.Fprintln(out, "permissões do papel", config.AppRole, "aplicadas")
+	return nil
 }
 
 func runDoctor(ctx context.Context, getenv func(string) string, out io.Writer) error {

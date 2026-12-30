@@ -1,0 +1,10 @@
+[Unit]
+Description=Cópia cifrada do ChronoMem
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/chronomem/backup.env
+ExecStart=/opt/chronomem/deploy/backup/chronomem-backup.sh
+TimeoutStartSec=30min

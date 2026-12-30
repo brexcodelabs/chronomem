@@ -229,10 +229,15 @@
             ],
             "additionalProperties": false
           }
+        },
+        "omitted": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
-        "items"
+        "items",
+        "omitted"
       ],
       "additionalProperties": false
     },
@@ -327,11 +332,16 @@
             ],
             "additionalProperties": false
           }
+        },
+        "omitted": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
         "topic",
-        "entries"
+        "entries",
+        "omitted"
       ],
       "additionalProperties": false
     },
@@ -472,11 +482,16 @@
             "type": "integer",
             "minimum": 1
           }
+        },
+        "omitted": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
         "items",
-        "not_found"
+        "not_found",
+        "omitted"
       ],
       "additionalProperties": false
     },
@@ -554,11 +569,16 @@
             ],
             "additionalProperties": false
           }
+        },
+        "omitted": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
         "ref",
-        "evidence"
+        "evidence",
+        "omitted"
       ],
       "additionalProperties": false
     },

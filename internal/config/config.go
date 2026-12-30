@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// AppRole é o papel do servidor no banco, sem DDL. Só a migração usa o dono.
+const AppRole = "chronomem_app"
+
 var ErrNotSet = errors.New("não configurado")
 
 // DatabaseURL monta o endereço do banco; devolve ErrNotSet se CHRONOMEM_DB_HOST estiver vazio.

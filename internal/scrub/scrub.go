@@ -18,6 +18,7 @@ var rules = []rule{
 	{"aws_key_id", regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`), 0},
 	{"github_token", regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})\b`), 0},
 	{"llm_key", regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{20,}`), 0},
+	{"chronomem_token", regexp.MustCompile(`\bcmk_[a-z2-7]{52}\b`), 0},
 	{"google_key", regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}`), 0},
 	{"slack_token", regexp.MustCompile(`\bxox[abeoprs]-[A-Za-z0-9-]{10,}`), 0},
 	{"stripe_key", regexp.MustCompile(`\b[rs]k_(?:live|test)_[A-Za-z0-9]{16,}`), 0},

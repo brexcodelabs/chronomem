@@ -2,19 +2,22 @@
 
 Memória temporal e governança por regras para Claude Code, Codex CLI e Antigravity CLI.
 
-**Estado: M0 (base).** Ainda não há servidor MCP nem hooks. O que existe:
+**Estado: M1 (servidor), ainda sem uso na VPS.** Os hooks que capturam o trabalho dos agentes chegam no M2, e a extração, no M3. Até lá a memória começa vazia.
 
 | Pasta | Conteúdo |
 |---|---|
-| `cmd/chronomem` | Comandos `migrate` e `doctor` |
+| `cmd/chronomem` | Um binário para o servidor e para a máquina dos agentes |
+| `internal/server`, `store` | Servidor MCP, tokens, identidade de projeto e consultas |
+| `internal/client`, `project` | Credenciais, ligação de pastas e âncora |
+| `internal/scrub`, `noise`, `anchor` | Segredos, ruído e drift |
 | `db/migrations` | Esquema bi-temporal, busca híbrida e funções de aprovação |
 | `extractor` | Prompt, schema estrito e conferência da resposta do modelo |
-| `internal/scrub`, `noise`, `anchor` | Segredos, ruído e drift |
-| `mcp`, `clients`, `deploy` | Especificação das tools, configurações dos agentes e compose, para M1 e M2 |
+| `mcp/tools.json` | Contrato das 6 tools, embutido no servidor |
+| `clients`, `deploy` | Configurações dos agentes e [instalação na VPS](deploy/README.md) |
 
 ## Desenvolver
 
-Exige Go 1.27 e Docker.
+Exige Go 1.27 e Docker. Sem `CHRONOMEM_TEST_DATABASE_URL`, os testes do servidor são pulados e o resultado não vale.
 
 ```bash
 docker run -d --name chronomem-dev -e POSTGRES_PASSWORD=teste -p 127.0.0.1:55432:5432 pgvector/pgvector:pg18
