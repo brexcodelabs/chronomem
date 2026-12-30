@@ -53,7 +53,8 @@ func TestAnchorsManyChangedFiles(t *testing.T) {
 	if changed != watched {
 		t.Errorf("%d mudanças vistas, esperado %d", changed, watched)
 	}
-	if took > 1500*time.Millisecond {
+	// O detector de corrida deixa o código várias vezes mais lento; o tempo é cobrado na execução sem ele.
+	if !raceEnabled && took > 1500*time.Millisecond {
 		t.Errorf("demorou %v", took)
 	}
 }
