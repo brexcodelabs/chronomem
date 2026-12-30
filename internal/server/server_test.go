@@ -151,6 +151,9 @@ func (f fixture) connect(t testing.TB, token string) *mcp.ClientSession {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = sess.Close() })
+	if caps := sess.InitializeResult().Capabilities; caps.Tools == nil || caps.Tools.ListChanged {
+		t.Error("o servidor não pode prometer aviso de mudança na lista de tools")
+	}
 	return sess
 }
 

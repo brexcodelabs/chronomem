@@ -136,7 +136,9 @@ func (s *Server) mcpHandler(version string) (http.Handler, error) {
 		"mem_record_episode": handle(s, withSession(s, func(in recordInput) string { return in.Ctx }, s.memRecord)),
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "chronomem", Title: "ChronoMem", Version: version},
-		&mcp.ServerOptions{Instructions: instructions, SetCacheable: privateCache})
+		// A lista de tools não muda com o servidor no ar. Sem dizer isso, o cliente abriria uma espera por avisos que nunca vêm,
+		// cortada a cada 30 s pelo limite de escrita.
+		&mcp.ServerOptions{Instructions: instructions, SetCacheable: privateCache, Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}})
 	for _, spec := range specs {
 		add, ok := register[spec.Name]
 		if !ok {
