@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -30,6 +31,8 @@ type options struct {
 	directive         string
 	budget            float64
 	diagnose          bool
+	suite             string
+	lexical           bool
 }
 
 func main() {
@@ -46,6 +49,8 @@ func main() {
 	flag.StringVar(&o.out, "out", "/out", "pasta do resultado")
 	flag.Float64Var(&o.budget, "budget", 3, "teto de gasto em dólares")
 	flag.BoolVar(&o.diagnose, "diagnose", false, "só extrai o primeiro turno de cada caso e mostra as recusas")
+	flag.StringVar(&o.suite, "suite", "dificil", "conjunto de casos: regras ou dificil")
+	flag.BoolVar(&o.lexical, "sem-semantica", false, "aceita o ai-memory sem a busca por significado")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -80,6 +85,8 @@ type report struct {
 	StartedAt time.Time        `json:"inicio"`
 	Seconds   float64          `json:"segundos"`
 	Model     string           `json:"modelo"`
+	Suite     string           `json:"conjunto"`
+	AIStatus  string           `json:"estado_ai_memory"`
 	Results   []result         `json:"respostas"`
 	Spending  map[string]tally `json:"gasto"`
 	Total     float64          `json:"total_usd"`
@@ -94,10 +101,11 @@ func folderName(project int) string { return fmt.Sprintf("projeto-%02d", project
 
 func run(ctx context.Context, o options, key string, out io.Writer) (err error) {
 	started := time.Now()
-	cases, err := loadCases(rawCases)
+	set, err := loadSuite(o.suite)
 	if err != nil {
 		return err
 	}
+	cases := set.cases
 	directive, err := os.ReadFile(o.directive)
 	if err != nil {
 		return fmt.Errorf("instrução do ChronoMem: %w", err)
@@ -141,9 +149,15 @@ func run(ctx context.Context, o options, key string, out io.Writer) (err error) 
 		return err
 	}
 	defer theirs.close()
+	if !o.lexical {
+		if err := theirs.requireEmbeddings(ctx); err != nil {
+			return err
+		}
+		theirs.projects, theirs.semantic = set.projects, true
+	}
 	systems := []system{ours, theirs}
 
-	rep := report{StartedAt: started, Model: model}
+	rep := report{StartedAt: started, Model: model, Suite: o.suite}
 	// O relatório sai mesmo se a execução parar no meio: o gasto já aconteceu.
 	defer func() {
 		rep.Seconds = time.Since(started).Seconds()
@@ -154,12 +168,13 @@ func run(ctx context.Context, o options, key string, out io.Writer) (err error) 
 	}()
 
 	rounds := 0
-	for _, c := range cases {
-		rounds = max(rounds, len(c.Turns))
+	everything := set.all()
+	for _, c := range everything {
+		rounds = max(rounds, c.start+len(c.Turns))
 	}
 	for round := range rounds {
 		fmt.Fprintf(out, "Rodada %d de %d: gravando os turnos\n", round+1, rounds)
-		if err := playRound(ctx, o.work, cases, round, systems); err != nil {
+		if err := playRound(ctx, o.work, set.projects, everything, round, systems); err != nil {
 			return err
 		}
 		for _, s := range systems {
@@ -176,7 +191,7 @@ func run(ctx context.Context, o options, key string, out io.Writer) (err error) 
 		if err := askAll(ctx, o.work, base, changed, systems, beforeReview, &rep); err != nil {
 			return err
 		}
-		if err := ours.reviewAll(ctx, cases, round); err != nil {
+		if err := ours.reviewAll(ctx, everything, round); err != nil {
 			return err
 		}
 	}
@@ -188,55 +203,67 @@ func run(ctx context.Context, o options, key string, out io.Writer) (err error) 
 	if rep.Notes, err = ours.notes(ctx); err != nil {
 		return err
 	}
+	if rep.AIStatus, err = theirs.status(ctx); err != nil {
+		return err
+	}
 	return askAll(ctx, o.work, base, cases, systems, atEnd, &rep)
 }
 
-// playRound abre uma sessão por projeto e grava nela o turno desta rodada de cada caso.
-func playRound(ctx context.Context, work string, cases []*testCase, round int, systems []system) error {
+// turnsPerSession divide a rodada em sessões. O ai-memory resume uma sessão por página, e uma sessão longa demais o prejudicaria.
+const turnsPerSession = 10
+
+// playRound grava, em cada projeto, o turno desta rodada de cada caso.
+func playRound(ctx context.Context, work string, projects int, cases []*testCase, round int, systems []system) error {
 	for p := range projects {
 		cwd := filepath.Join(work, folderName(p))
 		if err := os.MkdirAll(filepath.Join(cwd, "src"), 0o755); err != nil {
 			return err
 		}
-		session := sessionID()
-		opened := false
+		var steps []play
 		for i, c := range cases {
-			if c.project != p || round >= len(c.Turns) {
-				continue
-			}
-			if !opened {
-				for _, s := range systems {
-					if _, err := s.begin(ctx, p, session, cwd); err != nil {
-						return err
-					}
-				}
-				opened = true
-			}
-			step := play{session: session, id: fmt.Sprintf("r%d-c%d", round, i), cwd: cwd, turn: c.Turns[round]}
-			file := filepath.Join(cwd, step.turn.Path)
-			if old, err := os.ReadFile(file); err == nil {
-				step.old = strings.TrimSpace(string(old))
-			}
-			for _, s := range systems {
-				if err := s.before(ctx, p, step); err != nil {
-					return err
-				}
-			}
-			if err := os.WriteFile(file, []byte(step.turn.Code+"\n"), 0o644); err != nil {
-				return err
-			}
-			for _, s := range systems {
-				if err := s.after(ctx, p, step); err != nil {
-					return err
-				}
+			if n, ok := c.at(round); ok && c.project == p {
+				steps = append(steps, play{id: fmt.Sprintf("r%d-c%d", round, i), cwd: cwd, turn: c.Turns[n]})
 			}
 		}
-		if opened {
-			for _, s := range systems {
-				if err := s.end(ctx, p, session, cwd); err != nil {
-					return err
-				}
+		for part := range slices.Chunk(steps, turnsPerSession) {
+			if err := playSession(ctx, p, cwd, part, systems); err != nil {
+				return err
 			}
+		}
+	}
+	return nil
+}
+
+func playSession(ctx context.Context, project int, cwd string, steps []play, systems []system) error {
+	session := sessionID()
+	for _, s := range systems {
+		if _, err := s.begin(ctx, project, session, cwd); err != nil {
+			return err
+		}
+	}
+	for _, step := range steps {
+		step.session = session
+		file := filepath.Join(cwd, step.turn.Path)
+		if old, err := os.ReadFile(file); err == nil {
+			step.old = strings.TrimSpace(string(old))
+		}
+		for _, s := range systems {
+			if err := s.before(ctx, project, step); err != nil {
+				return err
+			}
+		}
+		if err := os.WriteFile(file, []byte(step.turn.Code+"\n"), 0o644); err != nil {
+			return err
+		}
+		for _, s := range systems {
+			if err := s.after(ctx, project, step); err != nil {
+				return err
+			}
+		}
+	}
+	for _, s := range systems {
+		if err := s.end(ctx, project, session, cwd); err != nil {
+			return err
 		}
 	}
 	return nil

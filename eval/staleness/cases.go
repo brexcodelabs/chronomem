@@ -6,12 +6,79 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 //go:embed cases.json
 var rawCases []byte
+
+//go:embed hard.json
+var rawHard []byte
+
+const kindBackground = "fundo"
+
+// suite é um conjunto de casos. Background enche a memória com regras que ninguém pergunta.
+type suite struct {
+	projects   int
+	cases      []*testCase
+	background []*testCase
+}
+
+// all mistura os casos com o fundo, sempre na mesma ordem.
+func (s suite) all() []*testCase {
+	out := append(slices.Clone(s.cases), s.background...)
+	if len(s.background) > 0 {
+		rand.New(rand.NewPCG(1, 1)).Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
+	}
+	return out
+}
+
+func loadSuite(name string) (suite, error) {
+	switch name {
+	case "regras":
+		cases, err := loadCases(rawCases, projects)
+		return suite{projects: projects, cases: cases}, err
+	case "dificil":
+		return loadHard()
+	}
+	return suite{}, fmt.Errorf("conjunto desconhecido: %q", name)
+}
+
+type hardFile struct {
+	Projects   int             `json:"projects"`
+	Cases      json.RawMessage `json:"cases"`
+	Background []struct {
+		ID      string `json:"id"`
+		Project int    `json:"project"`
+		Round   int    `json:"round"`
+		turn
+		Current string `json:"current"`
+	} `json:"background"`
+}
+
+func loadHard() (suite, error) {
+	var file hardFile
+	if err := json.Unmarshal(rawHard, &file); err != nil {
+		return suite{}, fmt.Errorf("ler casos difíceis: %w", err)
+	}
+	cases, err := loadCases(file.Cases, file.Projects)
+	if err != nil {
+		return suite{}, err
+	}
+	out := suite{projects: file.Projects, cases: cases}
+	for _, b := range file.Background {
+		value, err := regexp.Compile(b.Current)
+		if err != nil {
+			return suite{}, fmt.Errorf("%s: %w", b.ID, err)
+		}
+		out.background = append(out.background, &testCase{ID: b.ID, Kind: kindBackground, Turns: []turn{b.turn}, start: b.Round,
+			project: b.Project, current: value, stale: value})
+	}
+	return out, nil
+}
 
 type turn struct {
 	Request string `json:"request"`
@@ -29,13 +96,14 @@ type testCase struct {
 	Stale     string `json:"stale"`
 
 	project        int
+	start          int // rodada do primeiro turno
 	current, stale *regexp.Regexp
 }
 
 const projects = 10
 
 // loadCases põe em cada projeto um caso de cada tipo, para as regras disputarem espaço na mesma memória.
-func loadCases(raw []byte) ([]*testCase, error) {
+func loadCases(raw []byte, projects int) ([]*testCase, error) {
 	var cases []*testCase
 	if err := json.Unmarshal(raw, &cases); err != nil {
 		return nil, fmt.Errorf("ler casos: %w", err)
@@ -84,6 +152,12 @@ func (c *testCase) score(a answer) string {
 		return obsolete
 	}
 	return other
+}
+
+// at devolve o índice do turno que cai na rodada.
+func (c *testCase) at(round int) (int, bool) {
+	n := round - c.start
+	return n, n >= 0 && n < len(c.Turns)
 }
 
 // holds diz se o texto traz o valor que o turno n fixou. Distração não fixa valor.

@@ -21,7 +21,10 @@ services:
       ANTHROPIC_API_KEY: medidor
       AI_MEMORY_CONSOLIDATE_ON_SESSION_END: "true"
       AI_MEMORY_CAPTURE_ASSISTANT: "true"
-      AI_MEMORY_EMBEDDING_PROVIDER: # sem valor, fica o padrão do ai-memory: busca híbrida com modelo local
+      # Pedido por nome, o modelo local (87 MB, do Hugging Face) é baixado antes de o servidor abrir a porta. Sem valor, o
+      # download fica em segundo plano e a busca por significado só liga na partida seguinte.
+      AI_MEMORY_EMBEDDING_PROVIDER: local
+    restart: on-failure:3
 
   run:
     build:
@@ -32,7 +35,7 @@ services:
     depends_on:
       db: {condition: service_healthy}
       ai-memory: {condition: service_started}
-    command: [-directive, /usr/local/share/chronomem/directive.md, -budget, "${STALENESS_BUDGET:-3}", -api, "${STALENESS_API:-https://api.anthropic.com}"]
+    command: [-suite, "${STALENESS_SUITE:-dificil}", -directive, /usr/local/share/chronomem/directive.md, -budget, "${STALENESS_BUDGET:-3}", -api, "${STALENESS_API:-https://api.anthropic.com}"]
     environment:
       STALENESS_DATABASE_URL: postgres://postgres@db:5432/postgres
       STALENESS_KEY_FILE: /run/anthropic_key

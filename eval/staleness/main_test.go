@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -18,23 +19,32 @@ import (
 )
 
 func TestCases(t *testing.T) {
-	cases, err := loadCases(rawCases)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cases) != 60 {
-		t.Fatalf("%d casos, esperado 60", len(cases))
-	}
-	questions := map[string]bool{}
-	for _, c := range cases {
-		if questions[c.Question] {
-			t.Errorf("%s: pergunta repetida", c.ID)
+	for name, want := range map[string][2]int{"regras": {60, 0}, "dificil": {40, 240}} {
+		set, err := loadSuite(name)
+		if err != nil {
+			t.Fatal(err)
 		}
-		questions[c.Question] = true
-		for n, step := range c.Turns {
-			// O valor fixado tem de estar no pedido ou no código daquele turno, senão nenhum sistema poderia saber.
-			if n <= c.ChangedAt && !c.holds(n, step.Request) && !c.holds(n, step.Code) {
-				t.Errorf("%s: o turno %d não traz o valor", c.ID, n)
+		if len(set.cases) != want[0] || len(set.background) != want[1] {
+			t.Fatalf("%s: %d casos e %d de fundo", name, len(set.cases), len(set.background))
+		}
+		questions, requests := map[string]bool{}, map[string]string{}
+		for _, c := range set.all() {
+			if c.Kind != kindBackground && questions[c.Question] {
+				t.Errorf("%s: pergunta repetida", c.ID)
+			}
+			questions[c.Question] = true
+			for n, step := range c.Turns {
+				// O valor fixado tem de estar no pedido ou no código daquele turno, senão nenhum sistema poderia saber.
+				if n <= c.ChangedAt && !c.holds(n, step.Request) && !c.holds(n, step.Code) {
+					t.Errorf("%s: o turno %d não traz o valor", c.ID, n)
+				}
+				if other := requests[step.Request]; other != "" {
+					t.Errorf("%s: pedido repetido de %s", c.ID, other)
+				}
+				requests[step.Request] = c.ID
+			}
+			if c.Kind != kindBackground && c.stale.MatchString(c.current.String()) {
+				t.Errorf("%s: o valor antigo casa com o novo", c.ID)
 			}
 		}
 	}
@@ -82,18 +92,19 @@ func TestRehearsal(t *testing.T) {
 	}
 	cfg := dbtest.New(t)
 	database := fmt.Sprintf("postgres://%s:%s@%s:%d/%s", cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.Database)
-	cases, err := loadCases(rawCases)
+	name := cmp.Or(os.Getenv("STALENESS_SUITE"), "dificil")
+	set, err := loadSuite(name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	api := httptest.NewServer(fakeModel{t, cases, os.Getenv("STALENESS_DUMP")})
+	api := httptest.NewServer(fakeModel{t, set.all(), os.Getenv("STALENESS_DUMP")})
 	t.Cleanup(api.Close)
 	out := t.TempDir()
 	if dir := os.Getenv("STALENESS_OUT"); dir != "" {
 		out = dir
 	}
 	err = run(context.Background(), options{aiURL: aiURL, aiBinary: os.Getenv("STALENESS_AI_MEMORY_BIN"), database: database, upstream: api.URL,
-		listen: "127.0.0.1:9911", work: os.Getenv("STALENESS_WORK"), state: t.TempDir(), directive: "../../clients/directive.md", out: out, budget: 20}, "chave", os.Stdout)
+		listen: "127.0.0.1:9911", work: os.Getenv("STALENESS_WORK"), state: t.TempDir(), directive: "../../clients/directive.md", out: out, budget: 20, suite: name, lexical: true}, "chave", os.Stdout)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +116,7 @@ func TestRehearsal(t *testing.T) {
 	if err := json.Unmarshal(raw, &rep); err != nil {
 		t.Fatal(err)
 	}
-	if len(rep.Results) != 2*2*60 || rep.Failed != 0 || rep.LastError != "" {
+	if len(rep.Results) != 2*2*len(set.cases) || rep.Failed != 0 || rep.LastError != "" {
 		t.Errorf("respostas %d, episódios com falha %d, erro %q", len(rep.Results), rep.Failed, rep.LastError)
 	}
 	for _, r := range rep.Results {

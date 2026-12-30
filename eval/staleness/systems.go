@@ -240,8 +240,9 @@ func (c *chronomem) after(ctx context.Context, project int, p play) error {
 func (c *chronomem) end(context.Context, int, string, string) error { return nil }
 
 func (c *chronomem) settle(ctx context.Context) error {
-	deadline := time.Now().Add(30 * time.Minute)
-	for time.Now().Before(deadline) {
+	const patience = 5 * time.Minute // sem nenhum avanço
+	moved, flushed, last := time.Now(), time.Now(), [2]int{}
+	for time.Since(moved) < patience {
 		var stored int
 		if err := c.store.WithConn(ctx, func(conn *pgx.Conn) error {
 			return conn.QueryRow(ctx, "SELECT count(*) FROM episodes").Scan(&stored)
@@ -255,13 +256,26 @@ func (c *chronomem) settle(ctx context.Context) error {
 		if stored == c.expected && q.Queued == 0 {
 			return nil
 		}
+		if now := [2]int{stored, q.Queued}; now != last {
+			moved, last = time.Now(), now
+		}
+		// O servidor aceita 30 turnos por minuto por token, e o teste grava mais rápido que uma pessoa. O que sobrou espera
+		// na fila do cliente até o próximo hook.
+		if stored < c.expected && time.Since(flushed) > 5*time.Second {
+			for p := range c.memories {
+				if _, err := c.hook(ctx, p, "flush", hookInput{Session: "fila", Cwd: c.state, Event: "Notification"}); err != nil {
+					return err
+				}
+			}
+			flushed = time.Now()
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
-	return errors.New("chronomem: a fila de extração não terminou")
+	return fmt.Errorf("chronomem: a fila parou com %d de %d turnos recebidos e %d por extrair", last[0], c.expected, last[1])
 }
 
 // notes conta por que a extração descartou turnos ou recusou itens.
@@ -329,9 +343,10 @@ func refKey(project string, ref int) string { return fmt.Sprintf("%s/%d", projec
 
 // source acha o turno que originou a proposta pela citação literal que ela carrega.
 func source(cases []*testCase, played int, p store.Proposal) (*testCase, int) {
-	for n := played; n >= 0; n-- {
+	for round := played; round >= 0; round-- {
 		for _, c := range cases {
-			if folderName(c.project) != p.Project || n >= len(c.Turns) {
+			n, ok := c.at(round)
+			if folderName(c.project) != p.Project || !ok {
 				continue
 			}
 			for _, q := range p.Quotes {
@@ -350,6 +365,8 @@ func source(cases []*testCase, played int, p store.Proposal) (*testCase, int) {
 type aiMemory struct {
 	url      string
 	binary   string
+	projects int
+	semantic bool // busca por significado ligada
 	meter    *meter
 	open     *memory
 	sessions []endedSession
@@ -387,6 +404,25 @@ func (a *aiMemory) run(ctx context.Context, dir string, in []byte, args ...strin
 		return nil, fmt.Errorf("ai-memory %s: %w: %.500s", args[0], err, problems.String())
 	}
 	return out.Bytes(), nil
+}
+
+func (a *aiMemory) status(ctx context.Context) (string, error) {
+	out, err := a.run(ctx, os.TempDir(), nil, "status")
+	return string(out), err
+}
+
+// requireEmbeddings para antes de gastar: na primeira comparação, o ai-memory rodou sem a busca por significado.
+func (a *aiMemory) requireEmbeddings(ctx context.Context) error {
+	text, err := a.status(ctx)
+	if err != nil {
+		return err
+	}
+	for line := range strings.Lines(text) {
+		if value, ok := strings.CutPrefix(strings.TrimSpace(line), "embedding:"); ok && !strings.Contains(value, "disabled") {
+			return nil
+		}
+	}
+	return fmt.Errorf("a busca por significado do ai-memory está desligada:\n%s", text)
 }
 
 func (a *aiMemory) hook(ctx context.Context, event string, in hookInput) (string, error) {
@@ -455,7 +491,16 @@ func (a *aiMemory) settle(ctx context.Context) error {
 		a.improved["propostas"] += len(report.Proposals)
 	}
 	a.sessions = nil
-	return a.quiet(ctx)
+	if err := a.quiet(ctx); err != nil || !a.semantic {
+		return err
+	}
+	// Em uso normal o preenchimento roda agendado; aqui nenhuma pergunta sai antes dele.
+	for p := range a.projects {
+		if _, err := a.run(ctx, os.TempDir(), nil, "embed", "--workspace", "default", "--project", folderName(p)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *aiMemory) quiet(ctx context.Context) error {

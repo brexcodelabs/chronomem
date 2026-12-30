@@ -4,14 +4,22 @@ Mede a qualidade do ChronoMem contra o ai-memory. Nasceu como portão do M3, que
 
 **Primeira execução (30/12/2026, commit e7f41f1, US$ 0,49):** nenhum valor obsoleto nos dois. Certas no fim, de 60: ChronoMem 23, ai-memory 54. A conferência recusou todo assunto escrito com `_`, e o fato se perdia; a correção veio depois e ainda não foi medida de novo. O ai-memory rodou sem busca por significado.
 
+## Conjuntos
+
+- `dificil` (padrão): 40 regras em `hard.json`, em 4 projetos, no meio de 240 regras de fundo que ninguém pergunta. São 8 de cada tipo: três regras parecidas no mesmo pedido em que só uma muda, código que muda sem o pedido explicar, três valores em sequência, valor antigo citado depois da mudança e pergunta com outras palavras. A busca por significado do ai-memory é obrigatória: o programa para antes de gastar se ela estiver desligada. Ainda não foi executado com modelo real.
+- `regras`: o primeiro teste, com as 60 regras de `cases.json`.
+
+Para escolher: `STALENESS_SUITE=regras`.
+
 ## O que roda
 
-- 60 regras fictícias em `cases.json`, 10 de cada tipo: mudança explícita, dita com outras palavras, visível só no código, duas mudanças seguidas, volta ao valor antigo e distração que cita o valor antigo depois da mudança. Elas ficam em 10 projetos, com 6 regras cada.
+- No conjunto `regras`, 60 regras fictícias em `cases.json`, 10 de cada tipo: mudança explícita, dita com outras palavras, visível só no código, duas mudanças seguidas, volta ao valor antigo e distração que cita o valor antigo depois da mudança. Elas ficam em 10 projetos, com 6 regras cada.
+- Cada sessão tem no máximo 10 turnos.
 - Os mesmos turnos passam pelos hooks de verdade dos dois sistemas. O texto do pedido, a edição e a resposta do agente são iguais.
 - O mesmo modelo (`claude-haiku-5-5`) extrai, consolida e responde. Quem responde é um agente mínimo, sem acesso ao código, com as instruções, o contexto inicial e as ferramentas MCP de leitura que cada sistema oferece.
 - Cada regra é perguntada duas vezes: logo depois da mudança, antes de alguém revisar o ChronoMem, e no fim, com tudo revisado.
 - No ChronoMem, o programa faz o papel da pessoa: aprova a proposta que traz o valor pedido naquele turno e recusa o resto. A quantidade de decisões sai no relatório.
-- No ai-memory, ficam ligadas a consolidação, a captura da resposta e a melhoria automática de cada sessão. A busca por significado fica no padrão dele.
+- No ai-memory, ficam ligadas a consolidação, a captura da resposta e a melhoria automática de cada sessão. A busca por significado usa o modelo local padrão dele, e toda página é indexada antes das perguntas.
 
 ## Meta
 
@@ -28,7 +36,7 @@ Mede a qualidade do ChronoMem contra o ai-memory. Nasceu como portão do M3, que
 
 ## Rodar
 
-Só precisa de Docker. A chave fica no arquivo e só o medidor a lê; ele soma o gasto e corta em US$ 3.
+Só precisa de Docker. A chave fica no arquivo e só o medidor a lê; ele soma o gasto e corta em US$ 3 (`STALENESS_BUDGET` muda o teto). O ai-memory baixa 87 MB do Hugging Face na primeira partida.
 
 ```sh
 cd eval/staleness && mkdir -p out

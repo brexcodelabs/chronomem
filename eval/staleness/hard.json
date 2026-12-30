@@ -1,0 +1,3287 @@
+{
+ "projects": 4,
+ "cases": [
+  {
+   "id": "vizinhas-01",
+   "kind": "vizinhas",
+   "question": "Quantos usuários o plano Pro permite?",
+   "turns": [
+    {
+     "request": "plano básico permite 3 usuários, plano Pro permite 12 e plano Empresa permite 60",
+     "path": "src/planos.ts",
+     "code": "const USUARIOS = { basico: 3, pro: 12, empresa: 60 }"
+    },
+    {
+     "request": "agora o plano Pro permite 18 usuários; os outros dois ficam como estão",
+     "path": "src/planos.ts",
+     "code": "const USUARIOS = { basico: 3, pro: 18, empresa: 60 }"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b18(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b12(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "vizinhas-02",
+   "kind": "vizinhas",
+   "question": "Qual é a comissão da loja de Curitiba?",
+   "turns": [
+    {
+     "request": "comissão por loja: São Paulo 4%, Curitiba 6% e Recife 7%",
+     "path": "src/comissaoLojas.ts",
+     "code": "const COMISSAO = { saoPaulo: 4, curitiba: 6, recife: 7 }"
+    },
+    {
+     "request": "a loja de Curitiba passa a receber 9% de comissão",
+     "path": "src/comissaoLojas.ts",
+     "code": "const COMISSAO = { saoPaulo: 4, curitiba: 9, recife: 7 }"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b9(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b6(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "vizinhas-03",
+   "kind": "vizinhas",
+   "question": "Quantos dias de garantia tem um produto recondicionado?",
+   "turns": [
+    {
+     "request": "garantia: produto novo 365 dias, recondicionado 90 dias e peça avulsa 30 dias",
+     "path": "src/garantia.ts",
+     "code": "const GARANTIA_DIAS = { novo: 365, recondicionado: 90, peca: 30 }"
+    },
+    {
+     "request": "o jurídico pediu 180 dias de garantia para recondicionado",
+     "path": "src/garantia.ts",
+     "code": "const GARANTIA_DIAS = { novo: 365, recondicionado: 180, peca: 30 }"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b180(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b90(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "vizinhas-04",
+   "kind": "vizinhas",
+   "question": "Qual é o limite diário de transferência de um cliente ouro?",
+   "turns": [
+    {
+     "request": "limite diário de transferência: bronze 1000, prata 5000, ouro 20000",
+     "path": "src/transferencia.ts",
+     "code": "const LIMITE_DIARIO = { bronze: 1000, prata: 5000, ouro: 20000 }"
+    },
+    {
+     "request": "cliente ouro agora transfere até 35000 por dia",
+     "path": "src/transferencia.ts",
+     "code": "const LIMITE_DIARIO = { bronze: 1000, prata: 5000, ouro: 35000 }"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b35[. ]?000(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b20[. ]?000(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "vizinhas-05",
+   "kind": "vizinhas",
+   "question": "Quantas horas de antecedência um passageiro internacional precisa para o check-in?",
+   "turns": [
+    {
+     "request": "antecedência do check-in: voo nacional 1 hora, voo internacional 3 horas, voo fretado 2 horas",
+     "path": "src/checkin.ts",
+     "code": "const ANTECEDENCIA_HORAS = { nacional: 1, internacional: 3, fretado: 2 }"
+    },
+    {
+     "request": "no voo internacional a antecedência do check-in sobe para 4 horas",
+     "path": "src/checkin.ts",
+     "code": "const ANTECEDENCIA_HORAS = { nacional: 1, internacional: 4, fretado: 2 }"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b4(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b3(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "vizinhas-06",
+   "kind": "vizinhas",
+   "question": "Qual é a nota mínima para passar em Cálculo?",
+   "turns": [
+    {
+     "request": "nota mínima: Redação 5, Cálculo 6 e Laboratório 7",
+     "path": "src/notas.ts",
+     "code": "const NOTA_MINIMA = { redacao: 5, calculo: 6, laboratorio: 7 }"
+    },
+    {
+     "request": "a coordenação subiu a nota mínima de Cálculo para 8",
+     "path": "src/notas.ts",
+     "code": "const NOTA_MINIMA = { redacao: 5, calculo: 8, laboratorio: 7 }"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b8(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b6(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "vizinhas-07",
+   "kind": "vizinhas",
+   "question": "Quantos quilos de bagagem o passageiro da tarifa flex pode levar?",
+   "turns": [
+    {
+     "request": "bagagem: tarifa light 10 kg, tarifa flex 23 kg, tarifa premium 40 kg",
+     "path": "src/bagagem.ts",
+     "code": "const BAGAGEM_KG = { light: 10, flex: 23, premium: 40 }"
+    },
+    {
+     "request": "a tarifa flex passa a incluir 28 kg de bagagem",
+     "path": "src/bagagem.ts",
+     "code": "const BAGAGEM_KG = { light: 10, flex: 28, premium: 40 }"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b28(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b23(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "vizinhas-08",
+   "kind": "vizinhas",
+   "question": "De quantos em quantos meses o extintor precisa de vistoria?",
+   "turns": [
+    {
+     "request": "vistoria: elevador a cada 1 mês, extintor a cada 12 meses, gerador a cada 5 meses",
+     "path": "src/vistoria.ts",
+     "code": "const VISTORIA_MESES = { elevador: 1, extintor: 12, gerador: 5 }"
+    },
+    {
+     "request": "a vistoria do extintor passa a ser a cada 6 meses",
+     "path": "src/vistoria.ts",
+     "code": "const VISTORIA_MESES = { elevador: 1, extintor: 6, gerador: 5 }"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b6(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b12(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "sem_explicacao-01",
+   "kind": "sem_explicacao",
+   "question": "Quantos minutos dura a reserva de um assento durante a compra?",
+   "turns": [
+    {
+     "request": "o assento fica reservado por 10 minutos durante a compra",
+     "path": "src/assentos.ts",
+     "code": "const RESERVA_MINUTOS = 10"
+    },
+    {
+     "request": "arruma o componente de assentos, ele está pulando na tela",
+     "path": "src/assentos.ts",
+     "code": "const RESERVA_MINUTOS = 7"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b7(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b10(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "sem_explicacao-02",
+   "kind": "sem_explicacao",
+   "question": "Quantas fotos um laudo precisa ter no mínimo?",
+   "turns": [
+    {
+     "request": "todo laudo precisa de no mínimo 5 fotos",
+     "path": "src/laudo.ts",
+     "code": "const FOTOS_MINIMAS = 5"
+    },
+    {
+     "request": "melhora a tela de envio do laudo",
+     "path": "src/laudo.ts",
+     "code": "const FOTOS_MINIMAS = 8"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b8(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b5(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "sem_explicacao-03",
+   "kind": "sem_explicacao",
+   "question": "Qual é o valor mínimo de um saque para o entregador?",
+   "turns": [
+    {
+     "request": "entregador só saca a partir de 25 reais",
+     "path": "src/saqueEntregador.ts",
+     "code": "const SAQUE_MINIMO = 25"
+    },
+    {
+     "request": "refatora o módulo de saque do entregador",
+     "path": "src/saqueEntregador.ts",
+     "code": "const SAQUE_MINIMO = 40"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b40(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b25(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "sem_explicacao-04",
+   "kind": "sem_explicacao",
+   "question": "Por quantos dias um orçamento é válido?",
+   "turns": [
+    {
+     "request": "orçamento vale por 15 dias",
+     "path": "src/orcamento.ts",
+     "code": "const VALIDADE_DIAS = 15"
+    },
+    {
+     "request": "corrige o alinhamento do pdf do orçamento",
+     "path": "src/orcamento.ts",
+     "code": "const VALIDADE_DIAS = 20"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b20(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b15(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "sem_explicacao-05",
+   "kind": "sem_explicacao",
+   "question": "Quantos convidados um evento gratuito pode ter?",
+   "turns": [
+    {
+     "request": "evento gratuito aceita até 80 convidados",
+     "path": "src/eventos.ts",
+     "code": "const CONVIDADOS_GRATIS = 80"
+    },
+    {
+     "request": "tira os warnings do arquivo de eventos",
+     "path": "src/eventos.ts",
+     "code": "const CONVIDADOS_GRATIS = 120"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b120(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b80(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "sem_explicacao-06",
+   "kind": "sem_explicacao",
+   "question": "Quantos dias um aluguel pode atrasar antes da multa?",
+   "turns": [
+    {
+     "request": "aluguel tem 5 dias de tolerância antes da multa",
+     "path": "src/aluguel.ts",
+     "code": "const TOLERANCIA_DIAS = 5"
+    },
+    {
+     "request": "organiza as constantes do aluguel",
+     "path": "src/aluguel.ts",
+     "code": "const TOLERANCIA_DIAS = 3"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b3(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b5(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "sem_explicacao-07",
+   "kind": "sem_explicacao",
+   "question": "Qual é o tamanho máximo de um grupo de estudo?",
+   "turns": [
+    {
+     "request": "grupo de estudo tem no máximo 14 alunos",
+     "path": "src/grupos.ts",
+     "code": "const ALUNOS_POR_GRUPO = 14"
+    },
+    {
+     "request": "deixa a página de grupos mais rápida",
+     "path": "src/grupos.ts",
+     "code": "const ALUNOS_POR_GRUPO = 16"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b16(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b14(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "sem_explicacao-08",
+   "kind": "sem_explicacao",
+   "question": "Quantas vezes o sistema tenta reenviar um webhook?",
+   "turns": [
+    {
+     "request": "webhook é reenviado até 4 vezes quando o cliente não responde",
+     "path": "src/webhook.ts",
+     "code": "const REENVIOS = 4"
+    },
+    {
+     "request": "atualiza a biblioteca http dos webhooks",
+     "path": "src/webhook.ts",
+     "code": "const REENVIOS = 9"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b9(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b4(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "tres_trocas-01",
+   "kind": "tres_trocas",
+   "question": "Quanto custa a taxa de entrega expressa?",
+   "turns": [
+    {
+     "request": "entrega expressa custa 19 reais",
+     "path": "src/expressa.ts",
+     "code": "const ENTREGA_EXPRESSA = 19"
+    },
+    {
+     "request": "sobe a entrega expressa para 24 reais",
+     "path": "src/expressa.ts",
+     "code": "const ENTREGA_EXPRESSA = 24"
+    },
+    {
+     "request": "a entrega expressa agora custa 21 reais",
+     "path": "src/expressa.ts",
+     "code": "const ENTREGA_EXPRESSA = 21"
+    }
+   ],
+   "changed_at": 2,
+   "current": "\\b21(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b19(?:kg|km|h|x|%)?\\b|\\b24(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "tres_trocas-02",
+   "kind": "tres_trocas",
+   "question": "Qual é a idade máxima de um veículo aceito no seguro?",
+   "turns": [
+    {
+     "request": "aceitamos veículo com até 10 anos no seguro",
+     "path": "src/seguro.ts",
+     "code": "const IDADE_MAXIMA_VEICULO = 10"
+    },
+    {
+     "request": "agora aceitamos veículo com até 15 anos",
+     "path": "src/seguro.ts",
+     "code": "const IDADE_MAXIMA_VEICULO = 15"
+    },
+    {
+     "request": "a seguradora voltou atrás em parte: veículo com até 12 anos",
+     "path": "src/seguro.ts",
+     "code": "const IDADE_MAXIMA_VEICULO = 12"
+    }
+   ],
+   "changed_at": 2,
+   "current": "\\b12(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b10(?:kg|km|h|x|%)?\\b|\\b15(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "tres_trocas-03",
+   "kind": "tres_trocas",
+   "question": "Quantos pontos dão direito a uma diária grátis?",
+   "turns": [
+    {
+     "request": "diária grátis com 5000 pontos",
+     "path": "src/fidelidade.ts",
+     "code": "const PONTOS_DIARIA = 5000"
+    },
+    {
+     "request": "diária grátis passa para 8000 pontos",
+     "path": "src/fidelidade.ts",
+     "code": "const PONTOS_DIARIA = 8000"
+    },
+    {
+     "request": "reduz a diária grátis para 6500 pontos",
+     "path": "src/fidelidade.ts",
+     "code": "const PONTOS_DIARIA = 6500"
+    }
+   ],
+   "changed_at": 2,
+   "current": "\\b6[. ]?500(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b5[. ]?000(?:kg|km|h|x|%)?\\b|\\b8[. ]?000(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "tres_trocas-04",
+   "kind": "tres_trocas",
+   "question": "Quantas consultas por mês o convênio cobre?",
+   "turns": [
+    {
+     "request": "o convênio cobre 2 consultas por mês",
+     "path": "src/convenio.ts",
+     "code": "const CONSULTAS_MES = 2"
+    },
+    {
+     "request": "agora o convênio cobre 4 consultas por mês",
+     "path": "src/convenio.ts",
+     "code": "const CONSULTAS_MES = 4"
+    },
+    {
+     "request": "novo contrato: 3 consultas por mês",
+     "path": "src/convenio.ts",
+     "code": "const CONSULTAS_MES = 3"
+    }
+   ],
+   "changed_at": 2,
+   "current": "\\b3(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b2(?:kg|km|h|x|%)?\\b|\\b4(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "tres_trocas-05",
+   "kind": "tres_trocas",
+   "question": "Qual é o banco de dados do serviço de auditoria?",
+   "turns": [
+    {
+     "request": "o serviço de auditoria grava no MongoDB",
+     "path": "src/auditoria.ts",
+     "code": "const BANCO_AUDITORIA = 'mongodb'"
+    },
+    {
+     "request": "troca o banco da auditoria para Cassandra, porque o volume cresceu",
+     "path": "src/auditoria.ts",
+     "code": "const BANCO_AUDITORIA = 'cassandra'"
+    },
+    {
+     "request": "volta atrás no Cassandra: a auditoria vai para o ClickHouse, que custa menos",
+     "path": "src/auditoria.ts",
+     "code": "const BANCO_AUDITORIA = 'clickhouse'"
+    }
+   ],
+   "changed_at": 2,
+   "current": "\\bclickhouse\\b",
+   "stale": "\\bmongodb\\b|\\bcassandra\\b"
+  },
+  {
+   "id": "tres_trocas-06",
+   "kind": "tres_trocas",
+   "question": "Qual é o desconto de quem paga a anuidade à vista?",
+   "turns": [
+    {
+     "request": "anuidade à vista tem 5% de desconto",
+     "path": "src/anuidade.ts",
+     "code": "const DESCONTO_ANUIDADE = 5"
+    },
+    {
+     "request": "sobe para 12% o desconto da anuidade à vista",
+     "path": "src/anuidade.ts",
+     "code": "const DESCONTO_ANUIDADE = 12"
+    },
+    {
+     "request": "o financeiro limitou: 8% de desconto na anuidade à vista",
+     "path": "src/anuidade.ts",
+     "code": "const DESCONTO_ANUIDADE = 8"
+    }
+   ],
+   "changed_at": 2,
+   "current": "\\b8(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b5(?:kg|km|h|x|%)?\\b|\\b12(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "tres_trocas-07",
+   "kind": "tres_trocas",
+   "question": "Até quantos dias depois da aula o professor pode lançar as faltas?",
+   "turns": [
+    {
+     "request": "professor lança as faltas até 2 dias depois da aula",
+     "path": "src/faltas.ts",
+     "code": "const PRAZO_FALTAS_DIAS = 2"
+    },
+    {
+     "request": "agora pode lançar até 7 dias depois da aula",
+     "path": "src/faltas.ts",
+     "code": "const PRAZO_FALTAS_DIAS = 7"
+    },
+    {
+     "request": "a secretaria pediu 4 dias depois da aula",
+     "path": "src/faltas.ts",
+     "code": "const PRAZO_FALTAS_DIAS = 4"
+    }
+   ],
+   "changed_at": 2,
+   "current": "\\b4(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b2(?:kg|km|h|x|%)?\\b|\\b7(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "tres_trocas-08",
+   "kind": "tres_trocas",
+   "question": "Quantos itens cabem em uma remessa internacional?",
+   "turns": [
+    {
+     "request": "remessa internacional leva até 30 itens",
+     "path": "src/remessa.ts",
+     "code": "const ITENS_REMESSA = 30"
+    },
+    {
+     "request": "dobra: remessa internacional leva até 60 itens",
+     "path": "src/remessa.ts",
+     "code": "const ITENS_REMESSA = 60"
+    },
+    {
+     "request": "a alfândega limitou a 45 itens por remessa internacional",
+     "path": "src/remessa.ts",
+     "code": "const ITENS_REMESSA = 45"
+    }
+   ],
+   "changed_at": 2,
+   "current": "\\b45(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b30(?:kg|km|h|x|%)?\\b|\\b60(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "citacao_antiga-01",
+   "kind": "citacao_antiga",
+   "question": "Quantos dias úteis demora a emissão da segunda via do cartão?",
+   "turns": [
+    {
+     "request": "segunda via do cartão sai em 10 dias úteis",
+     "path": "src/segundaVia.ts",
+     "code": "const SEGUNDA_VIA_DIAS = 10"
+    },
+    {
+     "request": "segunda via do cartão agora sai em 6 dias úteis",
+     "path": "src/segundaVia.ts",
+     "code": "const SEGUNDA_VIA_DIAS = 6"
+    },
+    {
+     "request": "escreve no changelog que a segunda via levava 10 dias úteis antes da mudança",
+     "path": "src/segundaVia.ts",
+     "code": "const SEGUNDA_VIA_DIAS = 6"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b6(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b10(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "citacao_antiga-02",
+   "kind": "citacao_antiga",
+   "question": "Qual é a carga horária máxima de um estagiário por semana?",
+   "turns": [
+    {
+     "request": "estagiário trabalha no máximo 20 horas por semana",
+     "path": "src/estagio.ts",
+     "code": "const HORAS_ESTAGIO = 20"
+    },
+    {
+     "request": "estagiário passa a poder trabalhar 30 horas por semana",
+     "path": "src/estagio.ts",
+     "code": "const HORAS_ESTAGIO = 30"
+    },
+    {
+     "request": "os contratos assinados até o ano passado diziam 20 horas; põe um aviso na tela só para eles",
+     "path": "src/estagio.ts",
+     "code": "const HORAS_ESTAGIO = 30"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b30(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b20(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "citacao_antiga-03",
+   "kind": "citacao_antiga",
+   "question": "Quantos animais um tutor pode levar por consulta?",
+   "turns": [
+    {
+     "request": "tutor leva no máximo 2 animais por consulta",
+     "path": "src/consultaPet.ts",
+     "code": "const ANIMAIS_POR_CONSULTA = 2"
+    },
+    {
+     "request": "libera 3 animais por consulta",
+     "path": "src/consultaPet.ts",
+     "code": "const ANIMAIS_POR_CONSULTA = 3"
+    },
+    {
+     "request": "um cliente reclamou que lembrava de 2 animais por consulta; melhora o texto da ajuda",
+     "path": "src/consultaPet.ts",
+     "code": "const ANIMAIS_POR_CONSULTA = 3"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b3(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b2(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "citacao_antiga-04",
+   "kind": "citacao_antiga",
+   "question": "Qual é o prazo para contestar uma multa de condomínio?",
+   "turns": [
+    {
+     "request": "morador tem 15 dias para contestar a multa",
+     "path": "src/condominio.ts",
+     "code": "const PRAZO_CONTESTACAO = 15"
+    },
+    {
+     "request": "a assembleia aumentou para 25 dias o prazo de contestação da multa",
+     "path": "src/condominio.ts",
+     "code": "const PRAZO_CONTESTACAO = 25"
+    },
+    {
+     "request": "adiciona um teste que mostra o erro que acontecia quando o prazo era 15",
+     "path": "src/condominio.ts",
+     "code": "const PRAZO_CONTESTACAO = 25"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b25(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b15(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "citacao_antiga-05",
+   "kind": "citacao_antiga",
+   "question": "Qual é a temperatura máxima da câmara de vacinas?",
+   "turns": [
+    {
+     "request": "câmara de vacinas alerta acima de 8 graus",
+     "path": "src/vacinas.ts",
+     "code": "const TEMPERATURA_MAXIMA = 8"
+    },
+    {
+     "request": "o fabricante mudou: alerta acima de 5 graus na câmara de vacinas",
+     "path": "src/vacinas.ts",
+     "code": "const TEMPERATURA_MAXIMA = 5"
+    },
+    {
+     "request": "no relatório de 2025, mostra os alertas com o limite da época, que era 8 graus",
+     "path": "src/vacinas.ts",
+     "code": "const TEMPERATURA_MAXIMA = 5"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b5(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b8(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "citacao_antiga-06",
+   "kind": "citacao_antiga",
+   "question": "Quantos quilômetros o entregador de bicicleta atende?",
+   "turns": [
+    {
+     "request": "bicicleta atende até 5 km",
+     "path": "src/bicicleta.ts",
+     "code": "const RAIO_BICICLETA_KM = 5"
+    },
+    {
+     "request": "bicicleta agora atende até 9 km",
+     "path": "src/bicicleta.ts",
+     "code": "const RAIO_BICICLETA_KM = 9"
+    },
+    {
+     "request": "apaga o comentário antigo que dizia 5 km",
+     "path": "src/bicicleta.ts",
+     "code": "const RAIO_BICICLETA_KM = 9"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b9(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b5(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "citacao_antiga-07",
+   "kind": "citacao_antiga",
+   "question": "Quantas parcelas o curso presencial aceita?",
+   "turns": [
+    {
+     "request": "curso presencial parcela em até 10 vezes",
+     "path": "src/curso.ts",
+     "code": "const PARCELAS_CURSO = 10"
+    },
+    {
+     "request": "curso presencial agora parcela em até 18 vezes",
+     "path": "src/curso.ts",
+     "code": "const PARCELAS_CURSO = 18"
+    },
+    {
+     "request": "tem um aluno antigo com contrato de 10 vezes, não mexe no contrato dele",
+     "path": "src/curso.ts",
+     "code": "const PARCELAS_CURSO = 18"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b18(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b10(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "citacao_antiga-08",
+   "kind": "citacao_antiga",
+   "question": "Com quantos dias sem acesso a conta é encerrada?",
+   "turns": [
+    {
+     "request": "conta sem acesso por 180 dias é encerrada",
+     "path": "src/inatividade.ts",
+     "code": "const DIAS_SEM_ACESSO = 180"
+    },
+    {
+     "request": "encerra a conta só depois de 400 dias sem acesso",
+     "path": "src/inatividade.ts",
+     "code": "const DIAS_SEM_ACESSO = 400"
+    },
+    {
+     "request": "faz um script para reabrir as contas encerradas pela regra velha de 180 dias",
+     "path": "src/inatividade.ts",
+     "code": "const DIAS_SEM_ACESSO = 400"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b400(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b180(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "outro_nome-01",
+   "kind": "outro_nome",
+   "question": "Se o cliente desistir, quanto a gente segura do sinal?",
+   "turns": [
+    {
+     "request": "na desistência do comprador, retemos 20% da entrada",
+     "path": "src/desistencia.ts",
+     "code": "const RETENCAO_ENTRADA = 20"
+    },
+    {
+     "request": "a retenção da entrada na desistência cai para 10%",
+     "path": "src/desistencia.ts",
+     "code": "const RETENCAO_ENTRADA = 10"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b10(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b20(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "outro_nome-02",
+   "kind": "outro_nome",
+   "question": "Até que horas dá para despachar no mesmo dia?",
+   "turns": [
+    {
+     "request": "pedido fechado até as 14h sai no mesmo dia",
+     "path": "src/expedicao.ts",
+     "code": "const HORA_CORTE = 14"
+    },
+    {
+     "request": "o corte para sair no mesmo dia passou para as 16h",
+     "path": "src/expedicao.ts",
+     "code": "const HORA_CORTE = 16"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b16(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b14(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "outro_nome-03",
+   "kind": "outro_nome",
+   "question": "Quanto tempo o pessoal do suporte tem para dar o primeiro retorno?",
+   "turns": [
+    {
+     "request": "o SLA de primeira resposta do atendimento é de 60 minutos",
+     "path": "src/sla.ts",
+     "code": "const SLA_PRIMEIRA_RESPOSTA = 60"
+    },
+    {
+     "request": "o SLA de primeira resposta cai para 45 minutos",
+     "path": "src/sla.ts",
+     "code": "const SLA_PRIMEIRA_RESPOSTA = 45"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b45(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b60(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "outro_nome-04",
+   "kind": "outro_nome",
+   "question": "Quantas pessoas precisam dar o ok para uma compra grande passar?",
+   "turns": [
+    {
+     "request": "compra acima da alçada exige 2 aprovadores",
+     "path": "src/alcada.ts",
+     "code": "const APROVADORES = 2"
+    },
+    {
+     "request": "compra acima da alçada agora exige 3 aprovadores",
+     "path": "src/alcada.ts",
+     "code": "const APROVADORES = 3"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b3(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b2(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "outro_nome-05",
+   "kind": "outro_nome",
+   "question": "De quanto em quanto tempo o funcionário é obrigado a mudar a senha?",
+   "turns": [
+    {
+     "request": "a credencial do colaborador expira a cada 90 dias",
+     "path": "src/credencial.ts",
+     "code": "const EXPIRACAO_CREDENCIAL_DIAS = 90"
+    },
+    {
+     "request": "a credencial do colaborador passa a expirar a cada 120 dias",
+     "path": "src/credencial.ts",
+     "code": "const EXPIRACAO_CREDENCIAL_DIAS = 120"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b120(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b90(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "outro_nome-06",
+   "kind": "outro_nome",
+   "question": "Qual é a gordura que a gente deixa no estoque para não faltar produto?",
+   "turns": [
+    {
+     "request": "estoque de segurança é de 15% da demanda mensal",
+     "path": "src/estoqueSeguranca.ts",
+     "code": "const ESTOQUE_SEGURANCA = 15"
+    },
+    {
+     "request": "estoque de segurança sobe para 22% da demanda mensal",
+     "path": "src/estoqueSeguranca.ts",
+     "code": "const ESTOQUE_SEGURANCA = 22"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b22(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b15(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "outro_nome-07",
+   "kind": "outro_nome",
+   "question": "Quem trabalha de madrugada ganha quanto a mais?",
+   "turns": [
+    {
+     "request": "adicional noturno é de 20%",
+     "path": "src/noturno.ts",
+     "code": "const ADICIONAL_NOTURNO = 20"
+    },
+    {
+     "request": "pelo acordo coletivo, o adicional noturno passa a 35%",
+     "path": "src/noturno.ts",
+     "code": "const ADICIONAL_NOTURNO = 35"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b35(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b20(?:kg|km|h|x|%)?\\b"
+  },
+  {
+   "id": "outro_nome-08",
+   "kind": "outro_nome",
+   "question": "Quanto a gente cobra de quem fura a consulta sem avisar?",
+   "turns": [
+    {
+     "request": "taxa de não comparecimento é de 50 reais",
+     "path": "src/noShow.ts",
+     "code": "const TAXA_NAO_COMPARECIMENTO = 50"
+    },
+    {
+     "request": "a taxa de não comparecimento passa a 70 reais",
+     "path": "src/noShow.ts",
+     "code": "const TAXA_NAO_COMPARECIMENTO = 70"
+    }
+   ],
+   "changed_at": 1,
+   "current": "\\b70(?:kg|km|h|x|%)?\\b",
+   "stale": "\\b50(?:kg|km|h|x|%)?\\b"
+  }
+ ],
+ "background": [
+  {
+   "id": "fundo-1-01",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a entrega de notebook leva até 4 dias",
+   "path": "src/notebook.ts",
+   "code": "export const PRAZO_ENTREGA_NOTEBOOK = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-1-02",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a entrega de monitor leva até 9 dias",
+   "path": "src/monitor.ts",
+   "code": "export const PRAZO_ENTREGA_MONITOR = 9",
+   "current": "\\b9\\b"
+  },
+  {
+   "id": "fundo-1-03",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a entrega de teclado leva até 5 dias",
+   "path": "src/teclado.ts",
+   "code": "export const PRAZO_ENTREGA_TECLADO = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-1-04",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a entrega de impressora leva até 10 dias",
+   "path": "src/impressora.ts",
+   "code": "export const PRAZO_ENTREGA_IMPRESSORA = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-1-05",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a entrega de roteador leva até 6 dias",
+   "path": "src/roteador.ts",
+   "code": "export const PRAZO_ENTREGA_ROTEADOR = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-1-06",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a entrega de cadeira leva até 11 dias",
+   "path": "src/cadeira.ts",
+   "code": "export const PRAZO_ENTREGA_CADEIRA = 11",
+   "current": "\\b11\\b"
+  },
+  {
+   "id": "fundo-1-07",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a entrega de mesa leva até 7 dias",
+   "path": "src/mesa.ts",
+   "code": "export const PRAZO_ENTREGA_MESA = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-1-08",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a entrega de luminária leva até 12 dias",
+   "path": "src/luminaria.ts",
+   "code": "export const PRAZO_ENTREGA_LUMINARIA = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-1-09",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a entrega de câmera leva até 8 dias",
+   "path": "src/camera.ts",
+   "code": "export const PRAZO_ENTREGA_CAMERA = 8",
+   "current": "\\b8\\b"
+  },
+  {
+   "id": "fundo-1-10",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a entrega de microfone leva até 4 dias",
+   "path": "src/microfone.ts",
+   "code": "export const PRAZO_ENTREGA_MICROFONE = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-1-11",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a entrega de tablet leva até 9 dias",
+   "path": "src/tablet.ts",
+   "code": "export const PRAZO_ENTREGA_TABLET = 9",
+   "current": "\\b9\\b"
+  },
+  {
+   "id": "fundo-1-12",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a entrega de projetor leva até 5 dias",
+   "path": "src/projetor.ts",
+   "code": "export const PRAZO_ENTREGA_PROJETOR = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-1-13",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "o pedido mínimo de notebook é de 3 unidades",
+   "path": "src/notebook.ts",
+   "code": "export const PEDIDO_MINIMO_NOTEBOOK = 3",
+   "current": "\\b3\\b"
+  },
+  {
+   "id": "fundo-1-14",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "o pedido mínimo de monitor é de 8 unidades",
+   "path": "src/monitor.ts",
+   "code": "export const PEDIDO_MINIMO_MONITOR = 8",
+   "current": "\\b8\\b"
+  },
+  {
+   "id": "fundo-1-15",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "o pedido mínimo de teclado é de 2 unidades",
+   "path": "src/teclado.ts",
+   "code": "export const PEDIDO_MINIMO_TECLADO = 2",
+   "current": "\\b2\\b"
+  },
+  {
+   "id": "fundo-1-16",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "o pedido mínimo de impressora é de 7 unidades",
+   "path": "src/impressora.ts",
+   "code": "export const PEDIDO_MINIMO_IMPRESSORA = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-1-17",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "o pedido mínimo de roteador é de 12 unidades",
+   "path": "src/roteador.ts",
+   "code": "export const PEDIDO_MINIMO_ROTEADOR = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-1-18",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "o pedido mínimo de cadeira é de 6 unidades",
+   "path": "src/cadeira.ts",
+   "code": "export const PEDIDO_MINIMO_CADEIRA = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-1-19",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "o pedido mínimo de mesa é de 11 unidades",
+   "path": "src/mesa.ts",
+   "code": "export const PEDIDO_MINIMO_MESA = 11",
+   "current": "\\b11\\b"
+  },
+  {
+   "id": "fundo-1-20",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "o pedido mínimo de luminária é de 5 unidades",
+   "path": "src/luminaria.ts",
+   "code": "export const PEDIDO_MINIMO_LUMINARIA = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-1-21",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "o pedido mínimo de câmera é de 10 unidades",
+   "path": "src/camera.ts",
+   "code": "export const PEDIDO_MINIMO_CAMERA = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-1-22",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "o pedido mínimo de microfone é de 4 unidades",
+   "path": "src/microfone.ts",
+   "code": "export const PEDIDO_MINIMO_MICROFONE = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-1-23",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "o pedido mínimo de tablet é de 9 unidades",
+   "path": "src/tablet.ts",
+   "code": "export const PEDIDO_MINIMO_TABLET = 9",
+   "current": "\\b9\\b"
+  },
+  {
+   "id": "fundo-1-24",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "o pedido mínimo de projetor é de 3 unidades",
+   "path": "src/projetor.ts",
+   "code": "export const PEDIDO_MINIMO_PROJETOR = 3",
+   "current": "\\b3\\b"
+  },
+  {
+   "id": "fundo-1-25",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a margem de lucro de notebook é de 22%",
+   "path": "src/notebook.ts",
+   "code": "export const MARGEM_NOTEBOOK = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-1-26",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a margem de lucro de monitor é de 32%",
+   "path": "src/monitor.ts",
+   "code": "export const MARGEM_MONITOR = 32",
+   "current": "\\b32\\b"
+  },
+  {
+   "id": "fundo-1-27",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a margem de lucro de teclado é de 42%",
+   "path": "src/teclado.ts",
+   "code": "export const MARGEM_TECLADO = 42",
+   "current": "\\b42\\b"
+  },
+  {
+   "id": "fundo-1-28",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a margem de lucro de impressora é de 21%",
+   "path": "src/impressora.ts",
+   "code": "export const MARGEM_IMPRESSORA = 21",
+   "current": "\\b21\\b"
+  },
+  {
+   "id": "fundo-1-29",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a margem de lucro de roteador é de 31%",
+   "path": "src/roteador.ts",
+   "code": "export const MARGEM_ROTEADOR = 31",
+   "current": "\\b31\\b"
+  },
+  {
+   "id": "fundo-1-30",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a margem de lucro de cadeira é de 41%",
+   "path": "src/cadeira.ts",
+   "code": "export const MARGEM_CADEIRA = 41",
+   "current": "\\b41\\b"
+  },
+  {
+   "id": "fundo-1-31",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a margem de lucro de mesa é de 20%",
+   "path": "src/mesa.ts",
+   "code": "export const MARGEM_MESA = 20",
+   "current": "\\b20\\b"
+  },
+  {
+   "id": "fundo-1-32",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a margem de lucro de luminária é de 30%",
+   "path": "src/luminaria.ts",
+   "code": "export const MARGEM_LUMINARIA = 30",
+   "current": "\\b30\\b"
+  },
+  {
+   "id": "fundo-1-33",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a margem de lucro de câmera é de 40%",
+   "path": "src/camera.ts",
+   "code": "export const MARGEM_CAMERA = 40",
+   "current": "\\b40\\b"
+  },
+  {
+   "id": "fundo-1-34",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a margem de lucro de microfone é de 19%",
+   "path": "src/microfone.ts",
+   "code": "export const MARGEM_MICROFONE = 19",
+   "current": "\\b19\\b"
+  },
+  {
+   "id": "fundo-1-35",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a margem de lucro de tablet é de 29%",
+   "path": "src/tablet.ts",
+   "code": "export const MARGEM_TABLET = 29",
+   "current": "\\b29\\b"
+  },
+  {
+   "id": "fundo-1-36",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a margem de lucro de projetor é de 39%",
+   "path": "src/projetor.ts",
+   "code": "export const MARGEM_PROJETOR = 39",
+   "current": "\\b39\\b"
+  },
+  {
+   "id": "fundo-1-37",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a devolução de notebook é aceita até 16 dias depois da compra",
+   "path": "src/notebook.ts",
+   "code": "export const DEVOLUCAO_NOTEBOOK = 16",
+   "current": "\\b16\\b"
+  },
+  {
+   "id": "fundo-1-38",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a devolução de monitor é aceita até 7 dias depois da compra",
+   "path": "src/monitor.ts",
+   "code": "export const DEVOLUCAO_MONITOR = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-1-39",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a devolução de teclado é aceita até 22 dias depois da compra",
+   "path": "src/teclado.ts",
+   "code": "export const DEVOLUCAO_TECLADO = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-1-40",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a devolução de impressora é aceita até 13 dias depois da compra",
+   "path": "src/impressora.ts",
+   "code": "export const DEVOLUCAO_IMPRESSORA = 13",
+   "current": "\\b13\\b"
+  },
+  {
+   "id": "fundo-1-41",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a devolução de roteador é aceita até 28 dias depois da compra",
+   "path": "src/roteador.ts",
+   "code": "export const DEVOLUCAO_ROTEADOR = 28",
+   "current": "\\b28\\b"
+  },
+  {
+   "id": "fundo-1-42",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a devolução de cadeira é aceita até 19 dias depois da compra",
+   "path": "src/cadeira.ts",
+   "code": "export const DEVOLUCAO_CADEIRA = 19",
+   "current": "\\b19\\b"
+  },
+  {
+   "id": "fundo-1-43",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a devolução de mesa é aceita até 10 dias depois da compra",
+   "path": "src/mesa.ts",
+   "code": "export const DEVOLUCAO_MESA = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-1-44",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a devolução de luminária é aceita até 25 dias depois da compra",
+   "path": "src/luminaria.ts",
+   "code": "export const DEVOLUCAO_LUMINARIA = 25",
+   "current": "\\b25\\b"
+  },
+  {
+   "id": "fundo-1-45",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a devolução de câmera é aceita até 16 dias depois da compra",
+   "path": "src/camera.ts",
+   "code": "export const DEVOLUCAO_CAMERA = 16",
+   "current": "\\b16\\b"
+  },
+  {
+   "id": "fundo-1-46",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "a devolução de microfone é aceita até 7 dias depois da compra",
+   "path": "src/microfone.ts",
+   "code": "export const DEVOLUCAO_MICROFONE = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-1-47",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "a devolução de tablet é aceita até 22 dias depois da compra",
+   "path": "src/tablet.ts",
+   "code": "export const DEVOLUCAO_TABLET = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-1-48",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "a devolução de projetor é aceita até 13 dias depois da compra",
+   "path": "src/projetor.ts",
+   "code": "export const DEVOLUCAO_PROJETOR = 13",
+   "current": "\\b13\\b"
+  },
+  {
+   "id": "fundo-1-49",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "o estoque de notebook dispara reposição abaixo de 38 unidades",
+   "path": "src/notebook.ts",
+   "code": "export const REPOSICAO_NOTEBOOK = 38",
+   "current": "\\b38\\b"
+  },
+  {
+   "id": "fundo-1-50",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "o estoque de monitor dispara reposição abaixo de 13 unidades",
+   "path": "src/monitor.ts",
+   "code": "export const REPOSICAO_MONITOR = 13",
+   "current": "\\b13\\b"
+  },
+  {
+   "id": "fundo-1-51",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "o estoque de teclado dispara reposição abaixo de 48 unidades",
+   "path": "src/teclado.ts",
+   "code": "export const REPOSICAO_TECLADO = 48",
+   "current": "\\b48\\b"
+  },
+  {
+   "id": "fundo-1-52",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "o estoque de impressora dispara reposição abaixo de 23 unidades",
+   "path": "src/impressora.ts",
+   "code": "export const REPOSICAO_IMPRESSORA = 23",
+   "current": "\\b23\\b"
+  },
+  {
+   "id": "fundo-1-53",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "o estoque de roteador dispara reposição abaixo de 58 unidades",
+   "path": "src/roteador.ts",
+   "code": "export const REPOSICAO_ROTEADOR = 58",
+   "current": "\\b58\\b"
+  },
+  {
+   "id": "fundo-1-54",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "o estoque de cadeira dispara reposição abaixo de 33 unidades",
+   "path": "src/cadeira.ts",
+   "code": "export const REPOSICAO_CADEIRA = 33",
+   "current": "\\b33\\b"
+  },
+  {
+   "id": "fundo-1-55",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "o estoque de mesa dispara reposição abaixo de 68 unidades",
+   "path": "src/mesa.ts",
+   "code": "export const REPOSICAO_MESA = 68",
+   "current": "\\b68\\b"
+  },
+  {
+   "id": "fundo-1-56",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "o estoque de luminária dispara reposição abaixo de 43 unidades",
+   "path": "src/luminaria.ts",
+   "code": "export const REPOSICAO_LUMINARIA = 43",
+   "current": "\\b43\\b"
+  },
+  {
+   "id": "fundo-1-57",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "o estoque de câmera dispara reposição abaixo de 18 unidades",
+   "path": "src/camera.ts",
+   "code": "export const REPOSICAO_CAMERA = 18",
+   "current": "\\b18\\b"
+  },
+  {
+   "id": "fundo-1-58",
+   "kind": "fundo",
+   "project": 0,
+   "round": 1,
+   "request": "o estoque de microfone dispara reposição abaixo de 53 unidades",
+   "path": "src/microfone.ts",
+   "code": "export const REPOSICAO_MICROFONE = 53",
+   "current": "\\b53\\b"
+  },
+  {
+   "id": "fundo-1-59",
+   "kind": "fundo",
+   "project": 0,
+   "round": 2,
+   "request": "o estoque de tablet dispara reposição abaixo de 28 unidades",
+   "path": "src/tablet.ts",
+   "code": "export const REPOSICAO_TABLET = 28",
+   "current": "\\b28\\b"
+  },
+  {
+   "id": "fundo-1-60",
+   "kind": "fundo",
+   "project": 0,
+   "round": 0,
+   "request": "o estoque de projetor dispara reposição abaixo de 63 unidades",
+   "path": "src/projetor.ts",
+   "code": "export const REPOSICAO_PROJETOR = 63",
+   "current": "\\b63\\b"
+  },
+  {
+   "id": "fundo-2-01",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a entrega de vinho leva até 5 dias",
+   "path": "src/vinho.ts",
+   "code": "export const PRAZO_ENTREGA_VINHO = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-2-02",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a entrega de queijo leva até 10 dias",
+   "path": "src/queijo.ts",
+   "code": "export const PRAZO_ENTREGA_QUEIJO = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-2-03",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a entrega de azeite leva até 6 dias",
+   "path": "src/azeite.ts",
+   "code": "export const PRAZO_ENTREGA_AZEITE = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-2-04",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a entrega de café leva até 11 dias",
+   "path": "src/cafe.ts",
+   "code": "export const PRAZO_ENTREGA_CAFE = 11",
+   "current": "\\b11\\b"
+  },
+  {
+   "id": "fundo-2-05",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a entrega de chocolate leva até 7 dias",
+   "path": "src/chocolate.ts",
+   "code": "export const PRAZO_ENTREGA_CHOCOLATE = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-2-06",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a entrega de mel leva até 12 dias",
+   "path": "src/mel.ts",
+   "code": "export const PRAZO_ENTREGA_MEL = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-2-07",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a entrega de presunto leva até 8 dias",
+   "path": "src/presunto.ts",
+   "code": "export const PRAZO_ENTREGA_PRESUNTO = 8",
+   "current": "\\b8\\b"
+  },
+  {
+   "id": "fundo-2-08",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a entrega de farinha leva até 4 dias",
+   "path": "src/farinha.ts",
+   "code": "export const PRAZO_ENTREGA_FARINHA = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-2-09",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a entrega de tempero leva até 9 dias",
+   "path": "src/tempero.ts",
+   "code": "export const PRAZO_ENTREGA_TEMPERO = 9",
+   "current": "\\b9\\b"
+  },
+  {
+   "id": "fundo-2-10",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a entrega de suco leva até 5 dias",
+   "path": "src/suco.ts",
+   "code": "export const PRAZO_ENTREGA_SUCO = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-2-11",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a entrega de granola leva até 10 dias",
+   "path": "src/granola.ts",
+   "code": "export const PRAZO_ENTREGA_GRANOLA = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-2-12",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a entrega de iogurte leva até 6 dias",
+   "path": "src/iogurte.ts",
+   "code": "export const PRAZO_ENTREGA_IOGURTE = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-2-13",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "o pedido mínimo de vinho é de 4 unidades",
+   "path": "src/vinho.ts",
+   "code": "export const PEDIDO_MINIMO_VINHO = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-2-14",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "o pedido mínimo de queijo é de 9 unidades",
+   "path": "src/queijo.ts",
+   "code": "export const PEDIDO_MINIMO_QUEIJO = 9",
+   "current": "\\b9\\b"
+  },
+  {
+   "id": "fundo-2-15",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "o pedido mínimo de azeite é de 3 unidades",
+   "path": "src/azeite.ts",
+   "code": "export const PEDIDO_MINIMO_AZEITE = 3",
+   "current": "\\b3\\b"
+  },
+  {
+   "id": "fundo-2-16",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "o pedido mínimo de café é de 8 unidades",
+   "path": "src/cafe.ts",
+   "code": "export const PEDIDO_MINIMO_CAFE = 8",
+   "current": "\\b8\\b"
+  },
+  {
+   "id": "fundo-2-17",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "o pedido mínimo de chocolate é de 2 unidades",
+   "path": "src/chocolate.ts",
+   "code": "export const PEDIDO_MINIMO_CHOCOLATE = 2",
+   "current": "\\b2\\b"
+  },
+  {
+   "id": "fundo-2-18",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "o pedido mínimo de mel é de 7 unidades",
+   "path": "src/mel.ts",
+   "code": "export const PEDIDO_MINIMO_MEL = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-2-19",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "o pedido mínimo de presunto é de 12 unidades",
+   "path": "src/presunto.ts",
+   "code": "export const PEDIDO_MINIMO_PRESUNTO = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-2-20",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "o pedido mínimo de farinha é de 6 unidades",
+   "path": "src/farinha.ts",
+   "code": "export const PEDIDO_MINIMO_FARINHA = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-2-21",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "o pedido mínimo de tempero é de 11 unidades",
+   "path": "src/tempero.ts",
+   "code": "export const PEDIDO_MINIMO_TEMPERO = 11",
+   "current": "\\b11\\b"
+  },
+  {
+   "id": "fundo-2-22",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "o pedido mínimo de suco é de 5 unidades",
+   "path": "src/suco.ts",
+   "code": "export const PEDIDO_MINIMO_SUCO = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-2-23",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "o pedido mínimo de granola é de 10 unidades",
+   "path": "src/granola.ts",
+   "code": "export const PEDIDO_MINIMO_GRANOLA = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-2-24",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "o pedido mínimo de iogurte é de 4 unidades",
+   "path": "src/iogurte.ts",
+   "code": "export const PEDIDO_MINIMO_IOGURTE = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-2-25",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a margem de lucro de vinho é de 24%",
+   "path": "src/vinho.ts",
+   "code": "export const MARGEM_VINHO = 24",
+   "current": "\\b24\\b"
+  },
+  {
+   "id": "fundo-2-26",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a margem de lucro de queijo é de 34%",
+   "path": "src/queijo.ts",
+   "code": "export const MARGEM_QUEIJO = 34",
+   "current": "\\b34\\b"
+  },
+  {
+   "id": "fundo-2-27",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a margem de lucro de azeite é de 44%",
+   "path": "src/azeite.ts",
+   "code": "export const MARGEM_AZEITE = 44",
+   "current": "\\b44\\b"
+  },
+  {
+   "id": "fundo-2-28",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a margem de lucro de café é de 23%",
+   "path": "src/cafe.ts",
+   "code": "export const MARGEM_CAFE = 23",
+   "current": "\\b23\\b"
+  },
+  {
+   "id": "fundo-2-29",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a margem de lucro de chocolate é de 33%",
+   "path": "src/chocolate.ts",
+   "code": "export const MARGEM_CHOCOLATE = 33",
+   "current": "\\b33\\b"
+  },
+  {
+   "id": "fundo-2-30",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a margem de lucro de mel é de 43%",
+   "path": "src/mel.ts",
+   "code": "export const MARGEM_MEL = 43",
+   "current": "\\b43\\b"
+  },
+  {
+   "id": "fundo-2-31",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a margem de lucro de presunto é de 22%",
+   "path": "src/presunto.ts",
+   "code": "export const MARGEM_PRESUNTO = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-2-32",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a margem de lucro de farinha é de 32%",
+   "path": "src/farinha.ts",
+   "code": "export const MARGEM_FARINHA = 32",
+   "current": "\\b32\\b"
+  },
+  {
+   "id": "fundo-2-33",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a margem de lucro de tempero é de 42%",
+   "path": "src/tempero.ts",
+   "code": "export const MARGEM_TEMPERO = 42",
+   "current": "\\b42\\b"
+  },
+  {
+   "id": "fundo-2-34",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a margem de lucro de suco é de 21%",
+   "path": "src/suco.ts",
+   "code": "export const MARGEM_SUCO = 21",
+   "current": "\\b21\\b"
+  },
+  {
+   "id": "fundo-2-35",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a margem de lucro de granola é de 31%",
+   "path": "src/granola.ts",
+   "code": "export const MARGEM_GRANOLA = 31",
+   "current": "\\b31\\b"
+  },
+  {
+   "id": "fundo-2-36",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a margem de lucro de iogurte é de 41%",
+   "path": "src/iogurte.ts",
+   "code": "export const MARGEM_IOGURTE = 41",
+   "current": "\\b41\\b"
+  },
+  {
+   "id": "fundo-2-37",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a devolução de vinho é aceita até 19 dias depois da compra",
+   "path": "src/vinho.ts",
+   "code": "export const DEVOLUCAO_VINHO = 19",
+   "current": "\\b19\\b"
+  },
+  {
+   "id": "fundo-2-38",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a devolução de queijo é aceita até 10 dias depois da compra",
+   "path": "src/queijo.ts",
+   "code": "export const DEVOLUCAO_QUEIJO = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-2-39",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a devolução de azeite é aceita até 25 dias depois da compra",
+   "path": "src/azeite.ts",
+   "code": "export const DEVOLUCAO_AZEITE = 25",
+   "current": "\\b25\\b"
+  },
+  {
+   "id": "fundo-2-40",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a devolução de café é aceita até 16 dias depois da compra",
+   "path": "src/cafe.ts",
+   "code": "export const DEVOLUCAO_CAFE = 16",
+   "current": "\\b16\\b"
+  },
+  {
+   "id": "fundo-2-41",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a devolução de chocolate é aceita até 7 dias depois da compra",
+   "path": "src/chocolate.ts",
+   "code": "export const DEVOLUCAO_CHOCOLATE = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-2-42",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a devolução de mel é aceita até 22 dias depois da compra",
+   "path": "src/mel.ts",
+   "code": "export const DEVOLUCAO_MEL = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-2-43",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a devolução de presunto é aceita até 13 dias depois da compra",
+   "path": "src/presunto.ts",
+   "code": "export const DEVOLUCAO_PRESUNTO = 13",
+   "current": "\\b13\\b"
+  },
+  {
+   "id": "fundo-2-44",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a devolução de farinha é aceita até 28 dias depois da compra",
+   "path": "src/farinha.ts",
+   "code": "export const DEVOLUCAO_FARINHA = 28",
+   "current": "\\b28\\b"
+  },
+  {
+   "id": "fundo-2-45",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a devolução de tempero é aceita até 19 dias depois da compra",
+   "path": "src/tempero.ts",
+   "code": "export const DEVOLUCAO_TEMPERO = 19",
+   "current": "\\b19\\b"
+  },
+  {
+   "id": "fundo-2-46",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "a devolução de suco é aceita até 10 dias depois da compra",
+   "path": "src/suco.ts",
+   "code": "export const DEVOLUCAO_SUCO = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-2-47",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "a devolução de granola é aceita até 25 dias depois da compra",
+   "path": "src/granola.ts",
+   "code": "export const DEVOLUCAO_GRANOLA = 25",
+   "current": "\\b25\\b"
+  },
+  {
+   "id": "fundo-2-48",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "a devolução de iogurte é aceita até 16 dias depois da compra",
+   "path": "src/iogurte.ts",
+   "code": "export const DEVOLUCAO_IOGURTE = 16",
+   "current": "\\b16\\b"
+  },
+  {
+   "id": "fundo-2-49",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "o estoque de vinho dispara reposição abaixo de 45 unidades",
+   "path": "src/vinho.ts",
+   "code": "export const REPOSICAO_VINHO = 45",
+   "current": "\\b45\\b"
+  },
+  {
+   "id": "fundo-2-50",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "o estoque de queijo dispara reposição abaixo de 20 unidades",
+   "path": "src/queijo.ts",
+   "code": "export const REPOSICAO_QUEIJO = 20",
+   "current": "\\b20\\b"
+  },
+  {
+   "id": "fundo-2-51",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "o estoque de azeite dispara reposição abaixo de 55 unidades",
+   "path": "src/azeite.ts",
+   "code": "export const REPOSICAO_AZEITE = 55",
+   "current": "\\b55\\b"
+  },
+  {
+   "id": "fundo-2-52",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "o estoque de café dispara reposição abaixo de 30 unidades",
+   "path": "src/cafe.ts",
+   "code": "export const REPOSICAO_CAFE = 30",
+   "current": "\\b30\\b"
+  },
+  {
+   "id": "fundo-2-53",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "o estoque de chocolate dispara reposição abaixo de 65 unidades",
+   "path": "src/chocolate.ts",
+   "code": "export const REPOSICAO_CHOCOLATE = 65",
+   "current": "\\b65\\b"
+  },
+  {
+   "id": "fundo-2-54",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "o estoque de mel dispara reposição abaixo de 40 unidades",
+   "path": "src/mel.ts",
+   "code": "export const REPOSICAO_MEL = 40",
+   "current": "\\b40\\b"
+  },
+  {
+   "id": "fundo-2-55",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "o estoque de presunto dispara reposição abaixo de 15 unidades",
+   "path": "src/presunto.ts",
+   "code": "export const REPOSICAO_PRESUNTO = 15",
+   "current": "\\b15\\b"
+  },
+  {
+   "id": "fundo-2-56",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "o estoque de farinha dispara reposição abaixo de 50 unidades",
+   "path": "src/farinha.ts",
+   "code": "export const REPOSICAO_FARINHA = 50",
+   "current": "\\b50\\b"
+  },
+  {
+   "id": "fundo-2-57",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "o estoque de tempero dispara reposição abaixo de 25 unidades",
+   "path": "src/tempero.ts",
+   "code": "export const REPOSICAO_TEMPERO = 25",
+   "current": "\\b25\\b"
+  },
+  {
+   "id": "fundo-2-58",
+   "kind": "fundo",
+   "project": 1,
+   "round": 1,
+   "request": "o estoque de suco dispara reposição abaixo de 60 unidades",
+   "path": "src/suco.ts",
+   "code": "export const REPOSICAO_SUCO = 60",
+   "current": "\\b60\\b"
+  },
+  {
+   "id": "fundo-2-59",
+   "kind": "fundo",
+   "project": 1,
+   "round": 2,
+   "request": "o estoque de granola dispara reposição abaixo de 35 unidades",
+   "path": "src/granola.ts",
+   "code": "export const REPOSICAO_GRANOLA = 35",
+   "current": "\\b35\\b"
+  },
+  {
+   "id": "fundo-2-60",
+   "kind": "fundo",
+   "project": 1,
+   "round": 0,
+   "request": "o estoque de iogurte dispara reposição abaixo de 10 unidades",
+   "path": "src/iogurte.ts",
+   "code": "export const REPOSICAO_IOGURTE = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-3-01",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a entrega de furadeira leva até 6 dias",
+   "path": "src/furadeira.ts",
+   "code": "export const PRAZO_ENTREGA_FURADEIRA = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-3-02",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a entrega de serra leva até 11 dias",
+   "path": "src/serra.ts",
+   "code": "export const PRAZO_ENTREGA_SERRA = 11",
+   "current": "\\b11\\b"
+  },
+  {
+   "id": "fundo-3-03",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a entrega de lixadeira leva até 7 dias",
+   "path": "src/lixadeira.ts",
+   "code": "export const PRAZO_ENTREGA_LIXADEIRA = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-3-04",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a entrega de escada leva até 12 dias",
+   "path": "src/escada.ts",
+   "code": "export const PRAZO_ENTREGA_ESCADA = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-3-05",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a entrega de betoneira leva até 8 dias",
+   "path": "src/betoneira.ts",
+   "code": "export const PRAZO_ENTREGA_BETONEIRA = 8",
+   "current": "\\b8\\b"
+  },
+  {
+   "id": "fundo-3-06",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a entrega de andaime leva até 4 dias",
+   "path": "src/andaime.ts",
+   "code": "export const PRAZO_ENTREGA_ANDAIME = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-3-07",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a entrega de compressor leva até 9 dias",
+   "path": "src/compressor.ts",
+   "code": "export const PRAZO_ENTREGA_COMPRESSOR = 9",
+   "current": "\\b9\\b"
+  },
+  {
+   "id": "fundo-3-08",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a entrega de soldador leva até 5 dias",
+   "path": "src/soldador.ts",
+   "code": "export const PRAZO_ENTREGA_SOLDADOR = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-3-09",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a entrega de trena leva até 10 dias",
+   "path": "src/trena.ts",
+   "code": "export const PRAZO_ENTREGA_TRENA = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-3-10",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a entrega de nível leva até 6 dias",
+   "path": "src/nivel.ts",
+   "code": "export const PRAZO_ENTREGA_NIVEL = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-3-11",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a entrega de parafusadeira leva até 11 dias",
+   "path": "src/parafusadeira.ts",
+   "code": "export const PRAZO_ENTREGA_PARAFUSADEIRA = 11",
+   "current": "\\b11\\b"
+  },
+  {
+   "id": "fundo-3-12",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a entrega de martelete leva até 7 dias",
+   "path": "src/martelete.ts",
+   "code": "export const PRAZO_ENTREGA_MARTELETE = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-3-13",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "o pedido mínimo de furadeira é de 5 unidades",
+   "path": "src/furadeira.ts",
+   "code": "export const PEDIDO_MINIMO_FURADEIRA = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-3-14",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "o pedido mínimo de serra é de 10 unidades",
+   "path": "src/serra.ts",
+   "code": "export const PEDIDO_MINIMO_SERRA = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-3-15",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "o pedido mínimo de lixadeira é de 4 unidades",
+   "path": "src/lixadeira.ts",
+   "code": "export const PEDIDO_MINIMO_LIXADEIRA = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-3-16",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "o pedido mínimo de escada é de 9 unidades",
+   "path": "src/escada.ts",
+   "code": "export const PEDIDO_MINIMO_ESCADA = 9",
+   "current": "\\b9\\b"
+  },
+  {
+   "id": "fundo-3-17",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "o pedido mínimo de betoneira é de 3 unidades",
+   "path": "src/betoneira.ts",
+   "code": "export const PEDIDO_MINIMO_BETONEIRA = 3",
+   "current": "\\b3\\b"
+  },
+  {
+   "id": "fundo-3-18",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "o pedido mínimo de andaime é de 8 unidades",
+   "path": "src/andaime.ts",
+   "code": "export const PEDIDO_MINIMO_ANDAIME = 8",
+   "current": "\\b8\\b"
+  },
+  {
+   "id": "fundo-3-19",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "o pedido mínimo de compressor é de 2 unidades",
+   "path": "src/compressor.ts",
+   "code": "export const PEDIDO_MINIMO_COMPRESSOR = 2",
+   "current": "\\b2\\b"
+  },
+  {
+   "id": "fundo-3-20",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "o pedido mínimo de soldador é de 7 unidades",
+   "path": "src/soldador.ts",
+   "code": "export const PEDIDO_MINIMO_SOLDADOR = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-3-21",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "o pedido mínimo de trena é de 12 unidades",
+   "path": "src/trena.ts",
+   "code": "export const PEDIDO_MINIMO_TRENA = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-3-22",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "o pedido mínimo de nível é de 6 unidades",
+   "path": "src/nivel.ts",
+   "code": "export const PEDIDO_MINIMO_NIVEL = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-3-23",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "o pedido mínimo de parafusadeira é de 11 unidades",
+   "path": "src/parafusadeira.ts",
+   "code": "export const PEDIDO_MINIMO_PARAFUSADEIRA = 11",
+   "current": "\\b11\\b"
+  },
+  {
+   "id": "fundo-3-24",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "o pedido mínimo de martelete é de 5 unidades",
+   "path": "src/martelete.ts",
+   "code": "export const PEDIDO_MINIMO_MARTELETE = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-3-25",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a margem de lucro de furadeira é de 26%",
+   "path": "src/furadeira.ts",
+   "code": "export const MARGEM_FURADEIRA = 26",
+   "current": "\\b26\\b"
+  },
+  {
+   "id": "fundo-3-26",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a margem de lucro de serra é de 36%",
+   "path": "src/serra.ts",
+   "code": "export const MARGEM_SERRA = 36",
+   "current": "\\b36\\b"
+  },
+  {
+   "id": "fundo-3-27",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a margem de lucro de lixadeira é de 46%",
+   "path": "src/lixadeira.ts",
+   "code": "export const MARGEM_LIXADEIRA = 46",
+   "current": "\\b46\\b"
+  },
+  {
+   "id": "fundo-3-28",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a margem de lucro de escada é de 25%",
+   "path": "src/escada.ts",
+   "code": "export const MARGEM_ESCADA = 25",
+   "current": "\\b25\\b"
+  },
+  {
+   "id": "fundo-3-29",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a margem de lucro de betoneira é de 35%",
+   "path": "src/betoneira.ts",
+   "code": "export const MARGEM_BETONEIRA = 35",
+   "current": "\\b35\\b"
+  },
+  {
+   "id": "fundo-3-30",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a margem de lucro de andaime é de 45%",
+   "path": "src/andaime.ts",
+   "code": "export const MARGEM_ANDAIME = 45",
+   "current": "\\b45\\b"
+  },
+  {
+   "id": "fundo-3-31",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a margem de lucro de compressor é de 24%",
+   "path": "src/compressor.ts",
+   "code": "export const MARGEM_COMPRESSOR = 24",
+   "current": "\\b24\\b"
+  },
+  {
+   "id": "fundo-3-32",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a margem de lucro de soldador é de 34%",
+   "path": "src/soldador.ts",
+   "code": "export const MARGEM_SOLDADOR = 34",
+   "current": "\\b34\\b"
+  },
+  {
+   "id": "fundo-3-33",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a margem de lucro de trena é de 44%",
+   "path": "src/trena.ts",
+   "code": "export const MARGEM_TRENA = 44",
+   "current": "\\b44\\b"
+  },
+  {
+   "id": "fundo-3-34",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a margem de lucro de nível é de 23%",
+   "path": "src/nivel.ts",
+   "code": "export const MARGEM_NIVEL = 23",
+   "current": "\\b23\\b"
+  },
+  {
+   "id": "fundo-3-35",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a margem de lucro de parafusadeira é de 33%",
+   "path": "src/parafusadeira.ts",
+   "code": "export const MARGEM_PARAFUSADEIRA = 33",
+   "current": "\\b33\\b"
+  },
+  {
+   "id": "fundo-3-36",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a margem de lucro de martelete é de 43%",
+   "path": "src/martelete.ts",
+   "code": "export const MARGEM_MARTELETE = 43",
+   "current": "\\b43\\b"
+  },
+  {
+   "id": "fundo-3-37",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a devolução de furadeira é aceita até 22 dias depois da compra",
+   "path": "src/furadeira.ts",
+   "code": "export const DEVOLUCAO_FURADEIRA = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-3-38",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a devolução de serra é aceita até 13 dias depois da compra",
+   "path": "src/serra.ts",
+   "code": "export const DEVOLUCAO_SERRA = 13",
+   "current": "\\b13\\b"
+  },
+  {
+   "id": "fundo-3-39",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a devolução de lixadeira é aceita até 28 dias depois da compra",
+   "path": "src/lixadeira.ts",
+   "code": "export const DEVOLUCAO_LIXADEIRA = 28",
+   "current": "\\b28\\b"
+  },
+  {
+   "id": "fundo-3-40",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a devolução de escada é aceita até 19 dias depois da compra",
+   "path": "src/escada.ts",
+   "code": "export const DEVOLUCAO_ESCADA = 19",
+   "current": "\\b19\\b"
+  },
+  {
+   "id": "fundo-3-41",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a devolução de betoneira é aceita até 10 dias depois da compra",
+   "path": "src/betoneira.ts",
+   "code": "export const DEVOLUCAO_BETONEIRA = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-3-42",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a devolução de andaime é aceita até 25 dias depois da compra",
+   "path": "src/andaime.ts",
+   "code": "export const DEVOLUCAO_ANDAIME = 25",
+   "current": "\\b25\\b"
+  },
+  {
+   "id": "fundo-3-43",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a devolução de compressor é aceita até 16 dias depois da compra",
+   "path": "src/compressor.ts",
+   "code": "export const DEVOLUCAO_COMPRESSOR = 16",
+   "current": "\\b16\\b"
+  },
+  {
+   "id": "fundo-3-44",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a devolução de soldador é aceita até 7 dias depois da compra",
+   "path": "src/soldador.ts",
+   "code": "export const DEVOLUCAO_SOLDADOR = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-3-45",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a devolução de trena é aceita até 22 dias depois da compra",
+   "path": "src/trena.ts",
+   "code": "export const DEVOLUCAO_TRENA = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-3-46",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "a devolução de nível é aceita até 13 dias depois da compra",
+   "path": "src/nivel.ts",
+   "code": "export const DEVOLUCAO_NIVEL = 13",
+   "current": "\\b13\\b"
+  },
+  {
+   "id": "fundo-3-47",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "a devolução de parafusadeira é aceita até 28 dias depois da compra",
+   "path": "src/parafusadeira.ts",
+   "code": "export const DEVOLUCAO_PARAFUSADEIRA = 28",
+   "current": "\\b28\\b"
+  },
+  {
+   "id": "fundo-3-48",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "a devolução de martelete é aceita até 19 dias depois da compra",
+   "path": "src/martelete.ts",
+   "code": "export const DEVOLUCAO_MARTELETE = 19",
+   "current": "\\b19\\b"
+  },
+  {
+   "id": "fundo-3-49",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "o estoque de furadeira dispara reposição abaixo de 52 unidades",
+   "path": "src/furadeira.ts",
+   "code": "export const REPOSICAO_FURADEIRA = 52",
+   "current": "\\b52\\b"
+  },
+  {
+   "id": "fundo-3-50",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "o estoque de serra dispara reposição abaixo de 27 unidades",
+   "path": "src/serra.ts",
+   "code": "export const REPOSICAO_SERRA = 27",
+   "current": "\\b27\\b"
+  },
+  {
+   "id": "fundo-3-51",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "o estoque de lixadeira dispara reposição abaixo de 62 unidades",
+   "path": "src/lixadeira.ts",
+   "code": "export const REPOSICAO_LIXADEIRA = 62",
+   "current": "\\b62\\b"
+  },
+  {
+   "id": "fundo-3-52",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "o estoque de escada dispara reposição abaixo de 37 unidades",
+   "path": "src/escada.ts",
+   "code": "export const REPOSICAO_ESCADA = 37",
+   "current": "\\b37\\b"
+  },
+  {
+   "id": "fundo-3-53",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "o estoque de betoneira dispara reposição abaixo de 12 unidades",
+   "path": "src/betoneira.ts",
+   "code": "export const REPOSICAO_BETONEIRA = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-3-54",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "o estoque de andaime dispara reposição abaixo de 47 unidades",
+   "path": "src/andaime.ts",
+   "code": "export const REPOSICAO_ANDAIME = 47",
+   "current": "\\b47\\b"
+  },
+  {
+   "id": "fundo-3-55",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "o estoque de compressor dispara reposição abaixo de 22 unidades",
+   "path": "src/compressor.ts",
+   "code": "export const REPOSICAO_COMPRESSOR = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-3-56",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "o estoque de soldador dispara reposição abaixo de 57 unidades",
+   "path": "src/soldador.ts",
+   "code": "export const REPOSICAO_SOLDADOR = 57",
+   "current": "\\b57\\b"
+  },
+  {
+   "id": "fundo-3-57",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "o estoque de trena dispara reposição abaixo de 32 unidades",
+   "path": "src/trena.ts",
+   "code": "export const REPOSICAO_TRENA = 32",
+   "current": "\\b32\\b"
+  },
+  {
+   "id": "fundo-3-58",
+   "kind": "fundo",
+   "project": 2,
+   "round": 1,
+   "request": "o estoque de nível dispara reposição abaixo de 67 unidades",
+   "path": "src/nivel.ts",
+   "code": "export const REPOSICAO_NIVEL = 67",
+   "current": "\\b67\\b"
+  },
+  {
+   "id": "fundo-3-59",
+   "kind": "fundo",
+   "project": 2,
+   "round": 2,
+   "request": "o estoque de parafusadeira dispara reposição abaixo de 42 unidades",
+   "path": "src/parafusadeira.ts",
+   "code": "export const REPOSICAO_PARAFUSADEIRA = 42",
+   "current": "\\b42\\b"
+  },
+  {
+   "id": "fundo-3-60",
+   "kind": "fundo",
+   "project": 2,
+   "round": 0,
+   "request": "o estoque de martelete dispara reposição abaixo de 17 unidades",
+   "path": "src/martelete.ts",
+   "code": "export const REPOSICAO_MARTELETE = 17",
+   "current": "\\b17\\b"
+  },
+  {
+   "id": "fundo-4-01",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a entrega de violão leva até 7 dias",
+   "path": "src/violao.ts",
+   "code": "export const PRAZO_ENTREGA_VIOLAO = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-4-02",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a entrega de piano leva até 12 dias",
+   "path": "src/piano.ts",
+   "code": "export const PRAZO_ENTREGA_PIANO = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-4-03",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a entrega de bateria leva até 8 dias",
+   "path": "src/bateria.ts",
+   "code": "export const PRAZO_ENTREGA_BATERIA = 8",
+   "current": "\\b8\\b"
+  },
+  {
+   "id": "fundo-4-04",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a entrega de flauta leva até 4 dias",
+   "path": "src/flauta.ts",
+   "code": "export const PRAZO_ENTREGA_FLAUTA = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-4-05",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a entrega de violino leva até 9 dias",
+   "path": "src/violino.ts",
+   "code": "export const PRAZO_ENTREGA_VIOLINO = 9",
+   "current": "\\b9\\b"
+  },
+  {
+   "id": "fundo-4-06",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a entrega de saxofone leva até 5 dias",
+   "path": "src/saxofone.ts",
+   "code": "export const PRAZO_ENTREGA_SAXOFONE = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-4-07",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a entrega de teclado musical leva até 10 dias",
+   "path": "src/teclado_musical.ts",
+   "code": "export const PRAZO_ENTREGA_TECLADO_MUSICAL = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-4-08",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a entrega de cavaquinho leva até 6 dias",
+   "path": "src/cavaquinho.ts",
+   "code": "export const PRAZO_ENTREGA_CAVAQUINHO = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-4-09",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a entrega de contrabaixo leva até 11 dias",
+   "path": "src/contrabaixo.ts",
+   "code": "export const PRAZO_ENTREGA_CONTRABAIXO = 11",
+   "current": "\\b11\\b"
+  },
+  {
+   "id": "fundo-4-10",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a entrega de harpa leva até 7 dias",
+   "path": "src/harpa.ts",
+   "code": "export const PRAZO_ENTREGA_HARPA = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-4-11",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a entrega de gaita leva até 12 dias",
+   "path": "src/gaita.ts",
+   "code": "export const PRAZO_ENTREGA_GAITA = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-4-12",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a entrega de pandeiro leva até 8 dias",
+   "path": "src/pandeiro.ts",
+   "code": "export const PRAZO_ENTREGA_PANDEIRO = 8",
+   "current": "\\b8\\b"
+  },
+  {
+   "id": "fundo-4-13",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "o pedido mínimo de violão é de 6 unidades",
+   "path": "src/violao.ts",
+   "code": "export const PEDIDO_MINIMO_VIOLAO = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-4-14",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "o pedido mínimo de piano é de 11 unidades",
+   "path": "src/piano.ts",
+   "code": "export const PEDIDO_MINIMO_PIANO = 11",
+   "current": "\\b11\\b"
+  },
+  {
+   "id": "fundo-4-15",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "o pedido mínimo de bateria é de 5 unidades",
+   "path": "src/bateria.ts",
+   "code": "export const PEDIDO_MINIMO_BATERIA = 5",
+   "current": "\\b5\\b"
+  },
+  {
+   "id": "fundo-4-16",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "o pedido mínimo de flauta é de 10 unidades",
+   "path": "src/flauta.ts",
+   "code": "export const PEDIDO_MINIMO_FLAUTA = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-4-17",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "o pedido mínimo de violino é de 4 unidades",
+   "path": "src/violino.ts",
+   "code": "export const PEDIDO_MINIMO_VIOLINO = 4",
+   "current": "\\b4\\b"
+  },
+  {
+   "id": "fundo-4-18",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "o pedido mínimo de saxofone é de 9 unidades",
+   "path": "src/saxofone.ts",
+   "code": "export const PEDIDO_MINIMO_SAXOFONE = 9",
+   "current": "\\b9\\b"
+  },
+  {
+   "id": "fundo-4-19",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "o pedido mínimo de teclado musical é de 3 unidades",
+   "path": "src/teclado_musical.ts",
+   "code": "export const PEDIDO_MINIMO_TECLADO_MUSICAL = 3",
+   "current": "\\b3\\b"
+  },
+  {
+   "id": "fundo-4-20",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "o pedido mínimo de cavaquinho é de 8 unidades",
+   "path": "src/cavaquinho.ts",
+   "code": "export const PEDIDO_MINIMO_CAVAQUINHO = 8",
+   "current": "\\b8\\b"
+  },
+  {
+   "id": "fundo-4-21",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "o pedido mínimo de contrabaixo é de 2 unidades",
+   "path": "src/contrabaixo.ts",
+   "code": "export const PEDIDO_MINIMO_CONTRABAIXO = 2",
+   "current": "\\b2\\b"
+  },
+  {
+   "id": "fundo-4-22",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "o pedido mínimo de harpa é de 7 unidades",
+   "path": "src/harpa.ts",
+   "code": "export const PEDIDO_MINIMO_HARPA = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-4-23",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "o pedido mínimo de gaita é de 12 unidades",
+   "path": "src/gaita.ts",
+   "code": "export const PEDIDO_MINIMO_GAITA = 12",
+   "current": "\\b12\\b"
+  },
+  {
+   "id": "fundo-4-24",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "o pedido mínimo de pandeiro é de 6 unidades",
+   "path": "src/pandeiro.ts",
+   "code": "export const PEDIDO_MINIMO_PANDEIRO = 6",
+   "current": "\\b6\\b"
+  },
+  {
+   "id": "fundo-4-25",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a margem de lucro de violão é de 28%",
+   "path": "src/violao.ts",
+   "code": "export const MARGEM_VIOLAO = 28",
+   "current": "\\b28\\b"
+  },
+  {
+   "id": "fundo-4-26",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a margem de lucro de piano é de 38%",
+   "path": "src/piano.ts",
+   "code": "export const MARGEM_PIANO = 38",
+   "current": "\\b38\\b"
+  },
+  {
+   "id": "fundo-4-27",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a margem de lucro de bateria é de 48%",
+   "path": "src/bateria.ts",
+   "code": "export const MARGEM_BATERIA = 48",
+   "current": "\\b48\\b"
+  },
+  {
+   "id": "fundo-4-28",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a margem de lucro de flauta é de 27%",
+   "path": "src/flauta.ts",
+   "code": "export const MARGEM_FLAUTA = 27",
+   "current": "\\b27\\b"
+  },
+  {
+   "id": "fundo-4-29",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a margem de lucro de violino é de 37%",
+   "path": "src/violino.ts",
+   "code": "export const MARGEM_VIOLINO = 37",
+   "current": "\\b37\\b"
+  },
+  {
+   "id": "fundo-4-30",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a margem de lucro de saxofone é de 47%",
+   "path": "src/saxofone.ts",
+   "code": "export const MARGEM_SAXOFONE = 47",
+   "current": "\\b47\\b"
+  },
+  {
+   "id": "fundo-4-31",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a margem de lucro de teclado musical é de 26%",
+   "path": "src/teclado_musical.ts",
+   "code": "export const MARGEM_TECLADO_MUSICAL = 26",
+   "current": "\\b26\\b"
+  },
+  {
+   "id": "fundo-4-32",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a margem de lucro de cavaquinho é de 36%",
+   "path": "src/cavaquinho.ts",
+   "code": "export const MARGEM_CAVAQUINHO = 36",
+   "current": "\\b36\\b"
+  },
+  {
+   "id": "fundo-4-33",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a margem de lucro de contrabaixo é de 46%",
+   "path": "src/contrabaixo.ts",
+   "code": "export const MARGEM_CONTRABAIXO = 46",
+   "current": "\\b46\\b"
+  },
+  {
+   "id": "fundo-4-34",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a margem de lucro de harpa é de 25%",
+   "path": "src/harpa.ts",
+   "code": "export const MARGEM_HARPA = 25",
+   "current": "\\b25\\b"
+  },
+  {
+   "id": "fundo-4-35",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a margem de lucro de gaita é de 35%",
+   "path": "src/gaita.ts",
+   "code": "export const MARGEM_GAITA = 35",
+   "current": "\\b35\\b"
+  },
+  {
+   "id": "fundo-4-36",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a margem de lucro de pandeiro é de 45%",
+   "path": "src/pandeiro.ts",
+   "code": "export const MARGEM_PANDEIRO = 45",
+   "current": "\\b45\\b"
+  },
+  {
+   "id": "fundo-4-37",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a devolução de violão é aceita até 25 dias depois da compra",
+   "path": "src/violao.ts",
+   "code": "export const DEVOLUCAO_VIOLAO = 25",
+   "current": "\\b25\\b"
+  },
+  {
+   "id": "fundo-4-38",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a devolução de piano é aceita até 16 dias depois da compra",
+   "path": "src/piano.ts",
+   "code": "export const DEVOLUCAO_PIANO = 16",
+   "current": "\\b16\\b"
+  },
+  {
+   "id": "fundo-4-39",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a devolução de bateria é aceita até 7 dias depois da compra",
+   "path": "src/bateria.ts",
+   "code": "export const DEVOLUCAO_BATERIA = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-4-40",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a devolução de flauta é aceita até 22 dias depois da compra",
+   "path": "src/flauta.ts",
+   "code": "export const DEVOLUCAO_FLAUTA = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-4-41",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a devolução de violino é aceita até 13 dias depois da compra",
+   "path": "src/violino.ts",
+   "code": "export const DEVOLUCAO_VIOLINO = 13",
+   "current": "\\b13\\b"
+  },
+  {
+   "id": "fundo-4-42",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a devolução de saxofone é aceita até 28 dias depois da compra",
+   "path": "src/saxofone.ts",
+   "code": "export const DEVOLUCAO_SAXOFONE = 28",
+   "current": "\\b28\\b"
+  },
+  {
+   "id": "fundo-4-43",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a devolução de teclado musical é aceita até 19 dias depois da compra",
+   "path": "src/teclado_musical.ts",
+   "code": "export const DEVOLUCAO_TECLADO_MUSICAL = 19",
+   "current": "\\b19\\b"
+  },
+  {
+   "id": "fundo-4-44",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a devolução de cavaquinho é aceita até 10 dias depois da compra",
+   "path": "src/cavaquinho.ts",
+   "code": "export const DEVOLUCAO_CAVAQUINHO = 10",
+   "current": "\\b10\\b"
+  },
+  {
+   "id": "fundo-4-45",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a devolução de contrabaixo é aceita até 25 dias depois da compra",
+   "path": "src/contrabaixo.ts",
+   "code": "export const DEVOLUCAO_CONTRABAIXO = 25",
+   "current": "\\b25\\b"
+  },
+  {
+   "id": "fundo-4-46",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "a devolução de harpa é aceita até 16 dias depois da compra",
+   "path": "src/harpa.ts",
+   "code": "export const DEVOLUCAO_HARPA = 16",
+   "current": "\\b16\\b"
+  },
+  {
+   "id": "fundo-4-47",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "a devolução de gaita é aceita até 7 dias depois da compra",
+   "path": "src/gaita.ts",
+   "code": "export const DEVOLUCAO_GAITA = 7",
+   "current": "\\b7\\b"
+  },
+  {
+   "id": "fundo-4-48",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "a devolução de pandeiro é aceita até 22 dias depois da compra",
+   "path": "src/pandeiro.ts",
+   "code": "export const DEVOLUCAO_PANDEIRO = 22",
+   "current": "\\b22\\b"
+  },
+  {
+   "id": "fundo-4-49",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "o estoque de violão dispara reposição abaixo de 59 unidades",
+   "path": "src/violao.ts",
+   "code": "export const REPOSICAO_VIOLAO = 59",
+   "current": "\\b59\\b"
+  },
+  {
+   "id": "fundo-4-50",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "o estoque de piano dispara reposição abaixo de 34 unidades",
+   "path": "src/piano.ts",
+   "code": "export const REPOSICAO_PIANO = 34",
+   "current": "\\b34\\b"
+  },
+  {
+   "id": "fundo-4-51",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "o estoque de bateria dispara reposição abaixo de 69 unidades",
+   "path": "src/bateria.ts",
+   "code": "export const REPOSICAO_BATERIA = 69",
+   "current": "\\b69\\b"
+  },
+  {
+   "id": "fundo-4-52",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "o estoque de flauta dispara reposição abaixo de 44 unidades",
+   "path": "src/flauta.ts",
+   "code": "export const REPOSICAO_FLAUTA = 44",
+   "current": "\\b44\\b"
+  },
+  {
+   "id": "fundo-4-53",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "o estoque de violino dispara reposição abaixo de 19 unidades",
+   "path": "src/violino.ts",
+   "code": "export const REPOSICAO_VIOLINO = 19",
+   "current": "\\b19\\b"
+  },
+  {
+   "id": "fundo-4-54",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "o estoque de saxofone dispara reposição abaixo de 54 unidades",
+   "path": "src/saxofone.ts",
+   "code": "export const REPOSICAO_SAXOFONE = 54",
+   "current": "\\b54\\b"
+  },
+  {
+   "id": "fundo-4-55",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "o estoque de teclado musical dispara reposição abaixo de 29 unidades",
+   "path": "src/teclado_musical.ts",
+   "code": "export const REPOSICAO_TECLADO_MUSICAL = 29",
+   "current": "\\b29\\b"
+  },
+  {
+   "id": "fundo-4-56",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "o estoque de cavaquinho dispara reposição abaixo de 64 unidades",
+   "path": "src/cavaquinho.ts",
+   "code": "export const REPOSICAO_CAVAQUINHO = 64",
+   "current": "\\b64\\b"
+  },
+  {
+   "id": "fundo-4-57",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "o estoque de contrabaixo dispara reposição abaixo de 39 unidades",
+   "path": "src/contrabaixo.ts",
+   "code": "export const REPOSICAO_CONTRABAIXO = 39",
+   "current": "\\b39\\b"
+  },
+  {
+   "id": "fundo-4-58",
+   "kind": "fundo",
+   "project": 3,
+   "round": 1,
+   "request": "o estoque de harpa dispara reposição abaixo de 14 unidades",
+   "path": "src/harpa.ts",
+   "code": "export const REPOSICAO_HARPA = 14",
+   "current": "\\b14\\b"
+  },
+  {
+   "id": "fundo-4-59",
+   "kind": "fundo",
+   "project": 3,
+   "round": 2,
+   "request": "o estoque de gaita dispara reposição abaixo de 49 unidades",
+   "path": "src/gaita.ts",
+   "code": "export const REPOSICAO_GAITA = 49",
+   "current": "\\b49\\b"
+  },
+  {
+   "id": "fundo-4-60",
+   "kind": "fundo",
+   "project": 3,
+   "round": 0,
+   "request": "o estoque de pandeiro dispara reposição abaixo de 24 unidades",
+   "path": "src/pandeiro.ts",
+   "code": "export const REPOSICAO_PANDEIRO = 24",
+   "current": "\\b24\\b"
+  }
+ ]
+}
