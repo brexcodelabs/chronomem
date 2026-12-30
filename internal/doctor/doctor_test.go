@@ -60,3 +60,10 @@ func TestHealthy(t *testing.T) {
 		t.Fatal("regra de saúde errada")
 	}
 }
+
+func TestClaudeFailureIsNotHiddenByOpenRouter(t *testing.T) {
+	results := []Result{{"extração openai/gpt-6-luna", OK, ""}, {"teste na API do Claude, claude-haiku-5-5", Failed, ""}}
+	if Healthy(results) {
+		t.Fatal("falha na API do Claude precisa reprovar")
+	}
+}

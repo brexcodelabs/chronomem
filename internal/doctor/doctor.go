@@ -29,9 +29,15 @@ type Result struct {
 	Detail string
 }
 
+// ClaudeTestModel é o mesmo modelo da reserva no OpenRouter, com o nome usado pela API do Claude.
+const ClaudeTestModel = "claude-haiku-5-5"
+
 // ExtractionModels na ordem de preferência do worker. O claude-haiku-5.5 é reserva: em 30/12/2026, seu único
 // endpoint ZDR com schema estrito era o Google Vertex, que pode reter prompts sinalizados.
 var ExtractionModels = []string{"openai/gpt-6-luna", "anthropic/claude-haiku-5.5"}
+
+// O raciocínio do modelo também conta neste limite; 1.500 cortaria a resposta no meio.
+const maxTokens = 4000
 
 // Dados fictícios: o teste real não envia nada do seu código.
 var sample = extractor.Episode{
@@ -100,9 +106,27 @@ func strictProviders(endpoints []llm.Endpoint, model string) []string {
 }
 
 func extract(ctx context.Context, client *llm.Client, model string, schema []byte) Result {
-	name := "extração " + model
-	done, err := client.CompleteJSON(ctx, llm.Request{Models: []string{model}, System: extractor.SystemPrompt,
-		User: extractor.UserMessage(sample), SchemaName: "memory_extraction", Schema: schema, MaxTokens: 1500})
+	done, err := client.CompleteJSON(ctx, request([]string{model}, schema))
+	return judge("extração "+model, done, err)
+}
+
+// Claude testa o prompt e o schema direto na API do Claude. Não comprova nada sobre zdr no OpenRouter.
+func Claude(ctx context.Context, client *llm.Claude, model string) Result {
+	name := "teste na API do Claude, " + model
+	schema, err := extractor.CompactSchema()
+	if err != nil {
+		return Result{name, Failed, err.Error()}
+	}
+	done, err := client.CompleteJSON(ctx, request([]string{model}, schema))
+	return judge(name, done, err)
+}
+
+func request(models []string, schema []byte) llm.Request {
+	return llm.Request{Models: models, System: extractor.SystemPrompt, User: extractor.UserMessage(sample),
+		SchemaName: "memory_extraction", Schema: schema, MaxTokens: maxTokens}
+}
+
+func judge(name string, done llm.Completion, err error) Result {
 	if err != nil {
 		return Result{name, Failed, err.Error()}
 	}
@@ -112,7 +136,7 @@ func extract(ctx context.Context, client *llm.Client, model string, schema []byt
 	}
 	for _, item := range out.Items {
 		if item.Op == "SUPERSEDE" && item.Kind == "BUSINESS_RULE" && item.TopicKey == "cobranca.multa" {
-			return Result{name, OK, fmt.Sprintf("via %s, %d + %d tokens, US$ %.6f", done.Provider, done.InputTokens, done.OutputTokens, done.CostUSD)}
+			return Result{name, OK, fmt.Sprintf("via %s, %d + %d tokens", done.Provider, done.InputTokens, done.OutputTokens)}
 		}
 	}
 	return Result{name, Failed, "o modelo respondeu no schema, mas não reconheceu a troca da regra"}

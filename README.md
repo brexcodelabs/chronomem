@@ -24,10 +24,14 @@ go test ./...
 
 Cada teste de banco cria e apaga o próprio banco. Sem a variável, eles são pulados fora do CI.
 
-## Conferir o OpenRouter
+## Conferir os modelos
+
+A chave é lida de um arquivo fora do repositório e nunca é impressa. As chamadas usam só dados fictícios.
 
 ```bash
+CHRONOMEM_ANTHROPIC_KEY_FILE=~/.config/chronomem/anthropic_key go run ./cmd/chronomem doctor
 CHRONOMEM_OPENROUTER_KEY_FILE=~/.config/chronomem/openrouter_key go run ./cmd/chronomem doctor
 ```
 
-O comando lista os endpoints ZDR dos modelos de extração e faz uma chamada real a cada um, com dados fictícios. A chave é lida do arquivo e nunca é impressa.
+- **API do Claude:** testa o prompt e o schema durante o desenvolvimento.
+- **OpenRouter:** é o provedor do produto. Lista os endpoints ZDR e faz uma extração real por modelo. **Pendente, e obrigatório antes de enviar qualquer dado real.**

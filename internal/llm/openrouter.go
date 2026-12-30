@@ -1,25 +1,17 @@
-// Package llm fala com o OpenRouter. As opções de privacidade são fixas: quem chama não consegue afrouxá-las.
 package llm
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"math/rand/v2"
 	"net/http"
-	"strings"
 	"time"
 )
 
-const (
-	DefaultBaseURL  = "https://openrouter.ai/api/v1"
-	maxResponseSize = 16 << 20
-	maxAttempts     = 3
-)
+const DefaultBaseURL = "https://openrouter.ai/api/v1"
 
+// Client fala com o OpenRouter. As opções de privacidade são fixas: quem chama não consegue afrouxá-las.
 type Client struct {
 	BaseURL string
 	APIKey  string
@@ -30,6 +22,11 @@ type Client struct {
 
 func New(apiKey string) *Client {
 	return &Client{BaseURL: DefaultBaseURL, APIKey: apiKey, HTTP: &http.Client{Timeout: 60 * time.Second}, Backoff: time.Second}
+}
+
+func (c *Client) transport() transport {
+	return transport{service: "OpenRouter", baseURL: c.BaseURL, http: c.HTTP, backoff: c.Backoff,
+		headers: map[string]string{"Authorization": "Bearer " + c.APIKey}}
 }
 
 type Endpoint struct {
@@ -43,7 +40,7 @@ func (c *Client) ZDREndpoints(ctx context.Context) ([]Endpoint, error) {
 	var out struct {
 		Data []Endpoint `json:"data"`
 	}
-	if err := c.do(ctx, http.MethodGet, "/endpoints/zdr", nil, &out); err != nil {
+	if err := c.transport().do(ctx, http.MethodGet, "/endpoints/zdr", nil, &out); err != nil {
 		return nil, err
 	}
 	if len(out.Data) == 0 {
@@ -139,7 +136,7 @@ func (c *Client) CompleteJSON(ctx context.Context, r Request) (Completion, error
 			MaxPrice: maxPrice{Prompt: 0.3, Completion: 1.5}},
 	}
 	var out chatResponse
-	if err := c.do(ctx, http.MethodPost, "/chat/completions", body, &out); err != nil {
+	if err := c.transport().do(ctx, http.MethodPost, "/chat/completions", body, &out); err != nil {
 		return Completion{}, err
 	}
 	if len(out.Choices) == 0 {
@@ -151,86 +148,4 @@ func (c *Client) CompleteJSON(ctx context.Context, r Request) (Completion, error
 	}
 	return Completion{Content: first.Message.Content, Model: out.Model, Provider: out.Provider,
 		InputTokens: out.Usage.PromptTokens, OutputTokens: out.Usage.CompletionTokens, CostUSD: out.Usage.Cost}, nil
-}
-
-// APIError guarda o status; o corpo da requisição nunca entra na mensagem.
-type APIError struct {
-	Status  int
-	Message string
-}
-
-func (e *APIError) Error() string {
-	return fmt.Sprintf("OpenRouter respondeu %d: %s", e.Status, e.Message)
-}
-
-func (e *APIError) retryable() bool {
-	return e.Status == http.StatusRequestTimeout || e.Status == http.StatusTooManyRequests || e.Status >= 500
-}
-
-func (c *Client) do(ctx context.Context, method, path string, body, out any) error { // any: corpo e destino de encoding/json
-	var payload []byte
-	if body != nil {
-		var err error
-		if payload, err = json.Marshal(body); err != nil {
-			return fmt.Errorf("montar requisição: %w", err)
-		}
-	}
-	wait := c.Backoff
-	for attempt := 1; ; attempt++ {
-		err := c.once(ctx, method, path, payload, out)
-		var apiErr *APIError
-		if err == nil || ctx.Err() != nil || attempt == maxAttempts || (errors.As(err, &apiErr) && !apiErr.retryable()) {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return errors.Join(ctx.Err(), err)
-		case <-time.After(wait + rand.N(wait/2+1)):
-		}
-		wait *= 2
-	}
-}
-
-func (c *Client) once(ctx context.Context, method, path string, payload []byte, out any) error { // any: destino de encoding/json
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.BaseURL, "/")+path, bytes.NewReader(payload))
-	if err != nil {
-		return fmt.Errorf("montar requisição: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+c.APIKey)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.HTTP.Do(req)
-	if err != nil {
-		return fmt.Errorf("chamar OpenRouter: %w", err)
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize))
-	if err != nil {
-		return fmt.Errorf("ler resposta: %w", err)
-	}
-	// O OpenRouter pode devolver 200 com um objeto error quando o provedor falha depois de aceitar.
-	var failure struct {
-		Error *struct {
-			Code    json.RawMessage `json:"code"`
-			Message string          `json:"message"`
-		} `json:"error"`
-	}
-	parseErr := json.Unmarshal(raw, &failure)
-	if resp.StatusCode != http.StatusOK || failure.Error != nil {
-		apiErr := &APIError{Status: resp.StatusCode, Message: "sem detalhe"}
-		if failure.Error != nil {
-			apiErr.Message = failure.Error.Message
-			var code int
-			if resp.StatusCode == http.StatusOK && json.Unmarshal(failure.Error.Code, &code) == nil {
-				apiErr.Status = code
-			}
-		}
-		return apiErr
-	}
-	if parseErr != nil {
-		return fmt.Errorf("resposta não é JSON: %w", parseErr)
-	}
-	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("resposta em formato inesperado: %w", err)
-	}
-	return nil
 }

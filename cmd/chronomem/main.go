@@ -96,6 +96,16 @@ func runDoctor(ctx context.Context, getenv func(string) string, out io.Writer) e
 		results = append(results, doctor.Models(ctx, llm.New(key), doctor.ExtractionModels)...)
 	}
 
+	key, err = config.Secret(getenv, "CHRONOMEM_ANTHROPIC_KEY_FILE")
+	switch {
+	case errors.Is(err, config.ErrNotSet):
+		results = append(results, doctor.Result{Name: "teste na API do Claude", Status: doctor.Skipped, Detail: err.Error()})
+	case err != nil:
+		results = append(results, doctor.Result{Name: "teste na API do Claude", Status: doctor.Failed, Detail: err.Error()})
+	default:
+		results = append(results, doctor.Claude(ctx, llm.NewClaude(key), doctor.ClaudeTestModel))
+	}
+
 	for _, r := range results {
 		fmt.Fprintf(out, "[%s] %s: %s\n", r.Status, r.Name, r.Detail)
 	}
