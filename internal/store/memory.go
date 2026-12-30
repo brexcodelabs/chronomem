@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -374,32 +375,58 @@ func (s *Store) Evidence(ctx context.Context, sess Session, ref int) ([]Evidence
 	return kept, omitted, nil
 }
 
+// Episode é um turno capturado. NoiseReason preenchido significa que o cliente o classificou como ruído.
+type Episode struct {
+	Key            string
+	OccurredAt     time.Time
+	UserIntent     string
+	IntentPasted   bool
+	AssistantFinal string
+	Diff           string
+	DiffStat       json.RawMessage
+	Attribution    string
+	NoiseReason    string
+}
+
 // RecordDecision guarda a decisão como episódio na fila. O prefixo "mcp:" marca que a citação veio do modelo, não do hook:
 // a extração não pode tratá-la como fala comprovada do usuário.
 func (s *Store) RecordDecision(ctx context.Context, sess Session, id Identity, clientKey, decision, quote string) (episode string, duplicate bool, err error) {
+	return s.AddEpisode(ctx, sess, id, Episode{Key: "mcp:" + clientKey, OccurredAt: time.Now(), UserIntent: quote,
+		AssistantFinal: decision, DiffStat: json.RawMessage("{}"), Attribution: "agent"})
+}
+
+// AddEpisode repete o scrubber do cliente, que pode ser de uma versão antiga, e grava uma vez só por chave.
+func (s *Store) AddEpisode(ctx context.Context, sess Session, id Identity, e Episode) (episode string, duplicate bool, err error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	decision, inDecision := scrub.Text(withoutNUL(decision))
-	quote, inQuote := scrub.Text(withoutNUL(quote))
 	redactions := 0
-	for _, hits := range []map[string]int{inDecision, inQuote} {
+	clean := func(text string) string {
+		text, hits := scrub.Text(withoutNUL(text))
 		for _, n := range hits {
 			redactions += n
 		}
+		return text
 	}
-	key := "mcp:" + withoutNUL(clientKey)
+	intent, final, diff := clean(e.UserIntent), clean(e.AssistantFinal), clean(e.Diff)
+	state := "queued"
+	if e.NoiseReason != "" {
+		state, diff = "noise", ""
+	}
+	key := withoutNUL(e.Key)
 	err = s.pool.QueryRow(ctx, `INSERT INTO episodes
-		(project_id, module_id, ctx, agent, idempotency_key, occurred_at, user_intent, assistant_final, redactions)
-		VALUES ($1, $2, $3, $4::agent_kind, $5, now(), $6, $7, $8)
+		(project_id, module_id, ctx, agent, idempotency_key, occurred_at, user_intent, intent_pasted, assistant_final,
+		 diff, diff_stat, attribution, redactions, state, noise_reason)
+		VALUES ($1, $2, $3, $4::agent_kind, $5, least($6, now()), $7, $8, $9, $10, $11, $12, $13, $14::episode_state, nullif($15, ''))
 		ON CONFLICT (project_id, idempotency_key) DO NOTHING RETURNING id::text`,
-		sess.ProjectID, sess.ModuleID, sess.Ctx, id.Agent, key, quote, decision, redactions).Scan(&episode)
+		sess.ProjectID, sess.ModuleID, sess.Ctx, id.Agent, key, e.OccurredAt, intent, e.IntentPasted, final,
+		diff, e.DiffStat, e.Attribution, redactions, state, e.NoiseReason).Scan(&episode)
 	if errors.Is(err, pgx.ErrNoRows) {
 		duplicate = true
 		err = s.pool.QueryRow(ctx, `SELECT id::text FROM episodes WHERE project_id = $1 AND idempotency_key = $2`,
 			sess.ProjectID, key).Scan(&episode)
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("gravar decisão: %w", err)
+		return "", false, fmt.Errorf("gravar episódio: %w", err)
 	}
 	return episode, duplicate, nil
 }

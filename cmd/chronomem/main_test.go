@@ -49,7 +49,9 @@ func fakeServer(t *testing.T) (*httptest.Server, *[]call) {
 func execute(t *testing.T, config, stdin string, args ...string) (string, error) {
 	t.Helper()
 	var out strings.Builder
-	getenv := func(name string) string { return map[string]string{"XDG_CONFIG_HOME": config}[name] }
+	getenv := func(name string) string {
+		return map[string]string{"XDG_CONFIG_HOME": config, "XDG_STATE_HOME": config}[name]
+	}
 	err := run(t.Context(), args, getenv, strings.NewReader(stdin), &out)
 	return out.String(), err
 }

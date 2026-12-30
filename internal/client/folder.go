@@ -52,12 +52,25 @@ func Inspect(ctx context.Context, dir string) (Folder, error) {
 	if root != "" {
 		f.Anchor, f.AnchorRoot = &anchor, root
 	}
-	if top := git(ctx, abs, "rev-parse", "--show-toplevel"); top != "" {
-		f.GitRoot = filepath.FromSlash(top)
+	// A raiz vem do disco, e não do comando git: um git lento não pode mudar o projeto da pasta.
+	if f.GitRoot = gitRoot(abs); f.GitRoot != "" {
 		// A normalização tira usuário e senha da URL antes de ela sair da máquina.
 		f.GitRemote = project.NormalizeRemote(git(ctx, abs, "config", "--get", "remote.origin.url"))
 	}
 	return f, nil
+}
+
+func gitRoot(dir string) string {
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
 }
 
 // git devolve vazio quando o Git não existe, a pasta não é um repositório ou o comando demora.

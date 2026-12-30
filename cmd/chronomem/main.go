@@ -34,6 +34,8 @@ Servidor
 Máquina com os agentes
   login          grava o token de um agente
   link           liga a pasta atual a um projeto
+  hook           atende os eventos dos agentes
+  spool          status ou replay da fila de envio
   auth-headers   imprime o cabeçalho que o agente envia`
 
 var errAgent = errors.New("informe --agent claude-code, codex ou antigravity")
@@ -62,6 +64,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, in io.R
 		return runLogin(ctx, rest, getenv, in, out)
 	case "link":
 		return runLink(ctx, rest, getenv, out)
+	case "hook":
+		return runHook(ctx, rest, getenv, in, out)
+	case "spool":
+		return runSpool(ctx, rest, getenv, out)
 	case "auth-headers":
 		return runAuthHeaders(rest, getenv, out)
 	}

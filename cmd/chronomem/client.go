@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/brexcodelabs/chronomem/internal/client"
+	"github.com/brexcodelabs/chronomem/internal/hook"
 	"github.com/brexcodelabs/chronomem/internal/project"
 )
 
@@ -132,7 +133,7 @@ func runLink(ctx context.Context, args []string, getenv func(string) string, out
 	api, root := client.NewAPI(creds.URL, token), folder.Root()
 	var place client.Place
 	if explicit == "" {
-		place, err = api.StartSession(ctx, "link", folder)
+		place, err = api.StartSession(ctx, "link", folder, nil)
 	} else {
 		// Ligar de propósito vale para a pasta atual, mesmo dentro de um repositório maior.
 		root = folder.Cwd
@@ -153,6 +154,9 @@ func runLink(ctx context.Context, args []string, getenv func(string) string, out
 	if place.SimilarTo != "" {
 		fmt.Fprintf(out, "Já existe um projeto %q. Se for o mesmo, rode: chronomem link --project %s\n", place.SimilarTo, place.SimilarTo)
 	}
+	if err := hook.Prepare(ctx, getenv, root); err != nil {
+		return fmt.Errorf("a pasta foi ligada, mas a primeira leitura falhou: %w", err)
+	}
 	if *writeAnchor {
 		file, err := client.WriteAnchor(root, project.Anchor{Project: place.ProjectID, Module: place.Module})
 		if err != nil {
@@ -169,4 +173,35 @@ func loadCredentials(getenv func(string) string) (client.Credentials, error) {
 		return client.Credentials{}, err
 	}
 	return client.Load(path)
+}
+
+func runHook(ctx context.Context, args []string, getenv func(string) string, in io.Reader, out io.Writer) error {
+	if len(args) != 2 {
+		return errors.New("uso: chronomem hook claude-code|codex|antigravity session-start|prompt|turn-end|flush")
+	}
+	return hook.Run(ctx, args[0], args[1], getenv, in, out)
+}
+
+func runSpool(ctx context.Context, args []string, getenv func(string) string, out io.Writer) error {
+	if len(args) != 1 || (args[0] != "status" && args[0] != "replay") {
+		return errors.New("uso: chronomem spool status|replay")
+	}
+	if args[0] == "replay" {
+		creds, err := loadCredentials(getenv)
+		if err != nil {
+			return err
+		}
+		requeued, sent, err := hook.Replay(ctx, getenv, creds)
+		fmt.Fprintf(out, "%d de volta à fila, %d enviados agora; o resto sai nos próximos turnos\n", requeued, sent)
+		return err
+	}
+	st, err := hook.Status(getenv)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "na fila: %d\nenviados nos últimos 7 dias: %d\nrecusados: %d\n", st.Pending, st.Sent, st.Failed)
+	if st.LastError != "" {
+		fmt.Fprintln(out, "último erro:", st.LastError)
+	}
+	return nil
 }

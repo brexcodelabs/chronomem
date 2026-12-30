@@ -146,22 +146,105 @@ func (a *API) Me(ctx context.Context) (Me, error) {
 	return out, a.call(ctx, http.MethodGet, "/v1/me", nil, &out)
 }
 
+// StatusError é uma resposta de erro do servidor. As outras falhas de API são de rede.
+type StatusError struct {
+	Status  int
+	Message string
+}
+
+func (e *StatusError) Error() string {
+	if e.Status == http.StatusUnauthorized {
+		return "token recusado: inválido, vencido ou revogado"
+	}
+	if e.Message == "" {
+		return fmt.Sprintf("o servidor respondeu %d", e.Status)
+	}
+	return fmt.Sprintf("o servidor respondeu %d: %s", e.Status, e.Message)
+}
+
 type Place struct {
 	Ctx       string `json:"ctx"`
 	ProjectID string `json:"project_id"`
 	Project   string `json:"project"`
 	ModuleID  string `json:"module_id"`
 	Module    string `json:"module"`
+	Epoch     int64  `json:"epoch"`
 	Created   bool   `json:"created"`
 	SimilarTo string `json:"similar_to"`
+	Index     *Index `json:"index"` // nil quando a cópia informada em Known ainda vale
 }
 
-func (a *API) StartSession(ctx context.Context, nativeID string, f Folder) (Place, error) {
+type Index struct {
+	Rules []struct {
+		Ref  int    `json:"ref"`
+		Text string `json:"text"`
+	} `json:"rules"`
+	Items []struct {
+		Ref       int    `json:"ref"`
+		Title     string `json:"title"`
+		Kind      string `json:"kind"`
+		Trust     string `json:"trust"`
+		TokenCost int    `json:"token_cost"`
+	} `json:"items"`
+	Alerts []struct {
+		Type  string `json:"type"`
+		Topic string `json:"topic"`
+		Ref   int    `json:"ref"`
+	} `json:"alerts"`
+	Omitted int `json:"omitted"`
+}
+
+// Known identifica a cópia do índice que está em disco.
+type Known struct {
+	Epoch     int64  `json:"epoch"`
+	ProjectID string `json:"project_id"`
+	ModuleID  string `json:"module_id"`
+}
+
+func (a *API) StartSession(ctx context.Context, nativeID string, f Folder, known *Known) (Place, error) {
 	var out Place
 	return out, a.call(ctx, http.MethodPost, "/v1/sessions", struct {
 		NativeSessionID string `json:"native_session_id"`
 		Folder
-	}{nativeID, f}, &out)
+		*Known
+	}{nativeID, f, known}, &out)
+}
+
+type Episode struct {
+	Ctx            string    `json:"ctx"`
+	IdempotencyKey string    `json:"idempotency_key"`
+	OccurredAt     time.Time `json:"occurred_at"`
+	UserIntent     string    `json:"user_intent"`
+	IntentPasted   bool      `json:"intent_pasted"`
+	AssistantFinal string    `json:"assistant_final"`
+	Diff           string    `json:"diff"`
+	DiffStat       DiffStat  `json:"diff_stat"`
+	Attribution    string    `json:"attribution"`
+	NoiseReason    string    `json:"noise_reason"`
+}
+
+type DiffStat struct {
+	Files     []FileStat `json:"files"`
+	Omitted   int        `json:"omitted,omitempty"`   // arquivos além do limite da lista
+	Truncated bool       `json:"truncated,omitempty"` // o diff não coube inteiro
+	Orphan    bool       `json:"orphan,omitempty"`    // turno fechado sem o aviso de fim
+	Unscanned string     `json:"unscanned,omitempty"` // por que a pasta não pôde ser comparada
+}
+
+type FileStat struct {
+	Path    string `json:"path"`
+	From    string `json:"from,omitempty"`
+	Status  string `json:"status"`
+	Added   int    `json:"added"`
+	Removed int    `json:"removed"`
+	Diff    bool   `json:"diff"` // o diff deste arquivo foi enviado
+}
+
+func (a *API) AddEpisode(ctx context.Context, e Episode) error {
+	var out struct {
+		State string `json:"state"`
+	}
+	return a.call(ctx, http.MethodPost, "/v1/episodes", e, &out)
 }
 
 type LinkRequest struct {
@@ -180,11 +263,13 @@ func (a *API) Link(ctx context.Context, req LinkRequest) (Place, error) {
 func (a *API) call(ctx context.Context, method, route string, in, out any) error { // any: corpo e destino JSON de cada rota
 	var body io.Reader
 	if in != nil {
-		raw, err := json.Marshal(in)
-		if err != nil {
+		var raw bytes.Buffer
+		enc := json.NewEncoder(&raw)
+		enc.SetEscapeHTML(false) // código tem muito < e >; escapado, estouraria o limite do corpo
+		if err := enc.Encode(in); err != nil {
 			return err
 		}
-		body = bytes.NewReader(raw)
+		body = &raw
 	}
 	req, err := http.NewRequestWithContext(ctx, method, a.URL+route, body)
 	if err != nil {
@@ -203,17 +288,12 @@ func (a *API) call(ctx context.Context, method, route string, in, out any) error
 	if err != nil {
 		return fmt.Errorf("ler resposta do servidor: %w", err)
 	}
-	if res.StatusCode == http.StatusUnauthorized {
-		return errors.New("token recusado: inválido, vencido ou revogado")
-	}
-	if res.StatusCode != http.StatusOK {
+	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusAccepted {
 		var problem struct {
 			Error string `json:"error"`
 		}
-		if json.Unmarshal(raw, &problem) != nil || problem.Error == "" {
-			return fmt.Errorf("o servidor respondeu %d", res.StatusCode)
-		}
-		return fmt.Errorf("o servidor respondeu %d: %s", res.StatusCode, problem.Error)
+		_ = json.Unmarshal(raw, &problem) // sem corpo JSON, o código já diz o suficiente
+		return &StatusError{res.StatusCode, problem.Error}
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
 		return fmt.Errorf("resposta inesperada do servidor: %w", err)

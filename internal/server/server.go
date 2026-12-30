@@ -2,6 +2,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,7 +27,11 @@ const (
 	identityKey       = "identity"
 )
 
-var slugFormat = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+var (
+	slugFormat  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+	turnKey     = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	noiseFormat = regexp.MustCompile(`^[a-z_]{0,60}$`)
+)
 
 type Server struct {
 	store    *store.Store
@@ -56,6 +61,7 @@ func New(st *store.Store, log *slog.Logger, publicURL, version string) (http.Han
 	mux.Handle("/mcp", protect(mcpHandler))
 	mux.Handle("GET /v1/me", protect(http.HandlerFunc(s.me)))
 	mux.Handle("POST /v1/sessions", protect(http.HandlerFunc(s.startSession)))
+	mux.Handle("POST /v1/episodes", protect(http.HandlerFunc(s.addEpisode)))
 	mux.Handle("POST /v1/links", protect(http.HandlerFunc(s.link)))
 	return s.logRequests(mux), nil
 }
@@ -259,6 +265,74 @@ func (s *Server) link(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toPlaceResponse(place))
+}
+
+type episodeRequest struct {
+	Ctx            string          `json:"ctx"`
+	IdempotencyKey string          `json:"idempotency_key"`
+	OccurredAt     time.Time       `json:"occurred_at"`
+	UserIntent     string          `json:"user_intent"`
+	IntentPasted   bool            `json:"intent_pasted"`
+	AssistantFinal string          `json:"assistant_final"`
+	Diff           string          `json:"diff"`
+	DiffStat       json.RawMessage `json:"diff_stat"`
+	Attribution    string          `json:"attribution"`
+	NoiseReason    string          `json:"noise_reason"`
+}
+
+func (q episodeRequest) validate() error {
+	var stat map[string]json.RawMessage
+	switch {
+	case !turnKey.MatchString(q.IdempotencyKey):
+		return &store.InputError{Message: "idempotency_key precisa ser um SHA-256 em hexadecimal"}
+	case q.OccurredAt.IsZero():
+		return &store.InputError{Message: "occurred_at é obrigatório"}
+	case q.Attribution != "agent" && q.Attribution != "mixed" && q.Attribution != "ambient":
+		return &store.InputError{Message: "attribution precisa ser agent, mixed ou ambient"}
+	case !noiseFormat.MatchString(q.NoiseReason):
+		return &store.InputError{Message: "noise_reason inválido"}
+	case json.Unmarshal(q.DiffStat, &stat) != nil || stat == nil || bytes.Contains(q.DiffStat, []byte(`\u0000`)):
+		return &store.InputError{Message: "diff_stat precisa ser um objeto JSON"}
+	}
+	return nil
+}
+
+func (s *Server) addEpisode(w http.ResponseWriter, r *http.Request) {
+	var req episodeRequest
+	id, ok := s.begin(w, r, &req)
+	if !ok {
+		return
+	}
+	if err := req.validate(); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if !s.episodes.allow(id.TokenID) {
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, "limite de episódios por minuto atingido")
+		return
+	}
+	sess, err := s.store.Session(r.Context(), id, req.Ctx)
+	if errors.Is(err, store.ErrSessionExpired) {
+		writeError(w, http.StatusNotFound, "ctx desconhecido ou expirado")
+		return
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	episode, duplicate, err := s.store.AddEpisode(r.Context(), sess, id, store.Episode{Key: req.IdempotencyKey,
+		OccurredAt: req.OccurredAt, UserIntent: req.UserIntent, IntentPasted: req.IntentPasted, AssistantFinal: req.AssistantFinal,
+		Diff: req.Diff, DiffStat: req.DiffStat, Attribution: req.Attribution, NoiseReason: req.NoiseReason})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	state := "queued"
+	if duplicate {
+		state = "duplicate"
+	}
+	writeJSON(w, http.StatusAccepted, recordOutput{episode, state})
 }
 
 // begin lê a identidade e o corpo JSON; quando devolve false, a resposta já foi escrita.

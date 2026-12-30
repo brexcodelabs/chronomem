@@ -39,7 +39,28 @@ cd ~/projetos/loja-web && chronomem link --project loja --module web
 ```
 
 `chronomem link --anchor` também grava `.chronomem.json`, para outra máquina achar o projeto sem Git.
-As configurações dos agentes estão em [`clients/`](../clients).
+O primeiro `link` de uma pasta também tira a cópia inicial dela, usada para calcular o que mudou em cada turno.
+
+Junte as configurações de [`clients/`](../clients) às que você já tem, sem substituir o arquivo:
+
+| Agente | Hooks | Servidor MCP |
+|---|---|---|
+| Claude Code | `~/.claude/settings.json` | rode `mcp.sh` |
+| Codex | `~/.codex/hooks.json` | `~/.codex/config.toml` |
+| Antigravity | `~/.gemini/config/hooks.json` | `~/.gemini/config/mcp_config.json` |
+
+O Codex só roda um hook novo depois que você confia nele.
+
+### O que sai da máquina
+
+A cada turno: o seu pedido, a resposta final e o diff, até o limite de tamanho. Segredos conhecidos são trocados por `[REDACTED]` antes do envio, e arquivos como `.env` nem são lidos.
+
+Sem rede, o turno espera em `~/.local/state/chronomem` e sai sozinho no próximo turno. Os hooks nunca travam o agente: em caso de erro, ele segue e a falha vai para `hook.log`, na mesma pasta.
+
+```bash
+chronomem spool status    # na fila, enviados, recusados e o último erro
+chronomem spool replay    # reenvia agora; repetir não duplica
+```
 
 ## 3. Atualizar
 

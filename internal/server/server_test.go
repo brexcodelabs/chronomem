@@ -522,3 +522,49 @@ func TestIndexLatency(t *testing.T) {
 		t.Errorf("p95 de %v", took[95])
 	}
 }
+
+func TestEpisodes(t *testing.T) {
+	f := start(t)
+	token := f.token(t, "maquina-a", "codex")
+	boot := f.session(t, token, "s1", "/work/loja", nil)
+	body := func(change map[string]any) map[string]any {
+		out := map[string]any{"ctx": boot["ctx"], "idempotency_key": strings.Repeat("a", 64), "occurred_at": "2099-01-01T00:00:00Z",
+			"user_intent": "a multa mudou\x00", "assistant_final": "feito", "diff": "+API_KEY=abcdef123456\n", "diff_stat": map[string]any{"files": []any{}},
+			"attribution": "mixed", "noise_reason": ""}
+		for k, v := range change {
+			out[k] = v
+		}
+		return out
+	}
+	status, first := f.request(t, http.MethodPost, "/v1/episodes", token, "", body(nil))
+	again, second := f.request(t, http.MethodPost, "/v1/episodes", token, "", body(nil))
+	if status != 202 || again != 202 || first["state"] != "queued" || second["state"] != "duplicate" || first["episode_id"] != second["episode_id"] {
+		t.Fatalf("%d %v, %d %v", status, first, again, second)
+	}
+	if got := f.scalar(t, `SELECT state || ' ' || attribution || ' ' || agent || ' ' || redactions || ' ' || (occurred_at <= now()) || ' ' || user_intent || ' ' || diff FROM episodes`); got != "queued mixed codex 1 true a multa mudou +API_KEY=[REDACTED:env_assignment]\n" {
+		t.Errorf("gravado = %q", got)
+	}
+	noise := body(map[string]any{"idempotency_key": strings.Repeat("b", 64), "noise_reason": "estilo"})
+	if status, _ := f.request(t, http.MethodPost, "/v1/episodes", token, "", noise); status != 202 {
+		t.Errorf("ruído: %d", status)
+	}
+	if got := f.scalar(t, `SELECT diff || state FROM episodes WHERE noise_reason = 'estilo'`); got != "noise" {
+		t.Errorf("ruído gravado = %q", got)
+	}
+	for name, c := range map[string]struct {
+		change map[string]any
+		want   int
+	}{
+		"chave livre":           {map[string]any{"idempotency_key": "x"}, 422},
+		"sem data":              {map[string]any{"occurred_at": "0001-01-01T00:00:00Z"}, 422},
+		"atribuição inventada":  {map[string]any{"attribution": "humano"}, 422},
+		"estatística não é obj": {map[string]any{"diff_stat": []any{}}, 422},
+		"estatística nula":      {map[string]any{"diff_stat": nil}, 422},
+		"byte zero no jsonb":    {map[string]any{"diff_stat": map[string]any{"a": "\x00"}}, 422},
+		"ctx inventado":         {map[string]any{"ctx": "cx_aaaaaaaaaaaaaaaa"}, 404},
+	} {
+		if status, out := f.request(t, http.MethodPost, "/v1/episodes", token, "", body(c.change)); status != c.want {
+			t.Errorf("%s: %d %v", name, status, out)
+		}
+	}
+}
