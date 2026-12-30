@@ -21,8 +21,8 @@ func fakeOpenRouter(t *testing.T, content string) *llm.Client {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /endpoints/zdr", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"data":[
-			{"model_id":"anthropic/claude-haiku-5.5","provider_name":"A","supported_parameters":["structured_outputs"]},
-			{"model_id":"openai/gpt-6-luna","provider_name":"B","supported_parameters":["max_tokens"]}]}`)
+			{"model_id":"openai/gpt-6-luna","provider_name":"A","supported_parameters":["structured_outputs"]},
+			{"model_id":"anthropic/claude-haiku-5.5","provider_name":"B","supported_parameters":["max_tokens"]}]}`)
 	})
 	mux.HandleFunc("POST /chat/completions", func(w http.ResponseWriter, _ *http.Request) {
 		text, err := json.Marshal(content)

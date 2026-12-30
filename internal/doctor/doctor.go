@@ -29,8 +29,9 @@ type Result struct {
 	Detail string
 }
 
-// ExtractionModels na ordem de preferência do worker.
-var ExtractionModels = []string{"anthropic/claude-haiku-5.5", "openai/gpt-6-luna"}
+// ExtractionModels na ordem de preferência do worker. O claude-haiku-5.5 é reserva: em 30/12/2026, seu único
+// endpoint ZDR com schema estrito era o Google Vertex, que pode reter prompts sinalizados.
+var ExtractionModels = []string{"openai/gpt-6-luna", "anthropic/claude-haiku-5.5"}
 
 // Dados fictícios: o teste real não envia nada do seu código.
 var sample = extractor.Episode{
