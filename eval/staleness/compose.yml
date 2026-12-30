@@ -1,0 +1,44 @@
+name: chronomem-staleness
+
+services:
+  db:
+    image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust # banco descartável, sem porta publicada e só com dados fictícios
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
+      interval: 1s
+      retries: 60
+
+  ai-memory:
+    image: akitaonrails/ai-memory@sha256:d9ab7c0534542f47e182e530642dad0b6331ade13da0d2f2d1db3420a314c767
+    command: [serve, --transport, http, --bind, "127.0.0.1:49374"]
+    environment:
+      AI_MEMORY_LLM_PROVIDER: anthropic
+      AI_MEMORY_LLM_MODEL: claude-haiku-5-5
+      AI_MEMORY_LLM_BASE_URL: http://127.0.0.1:9911/ai-memory # o medidor do teste, que guarda a chave
+      ANTHROPIC_API_KEY: medidor
+      AI_MEMORY_CONSOLIDATE_ON_SESSION_END: "true"
+      AI_MEMORY_CAPTURE_ASSISTANT: "true"
+      AI_MEMORY_EMBEDDING_PROVIDER: # sem valor, fica o padrão do ai-memory: busca híbrida com modelo local
+
+  run:
+    build:
+      context: ../..
+      dockerfile: eval/staleness/Dockerfile
+    network_mode: service:ai-memory # os dois só se falam por 127.0.0.1
+    user: "${STALENESS_UID:-1000}:${STALENESS_GID:-1000}"
+    depends_on:
+      db: {condition: service_healthy}
+      ai-memory: {condition: service_started}
+    command: [-directive, /usr/local/share/chronomem/directive.md, -budget, "${STALENESS_BUDGET:-3}", -api, "${STALENESS_API:-https://api.anthropic.com}"]
+    environment:
+      STALENESS_DATABASE_URL: postgres://postgres@db:5432/postgres
+      STALENESS_KEY_FILE: /run/anthropic_key
+      HOME: /tmp
+      AI_MEMORY_DATA_DIR: /tmp/ai-memory
+    tmpfs: ["/work:mode=1777", "/state:mode=1777", "/tmp:mode=1777"]
+    volumes:
+      - "${STALENESS_KEY:?informe o caminho do arquivo com a chave}:/run/anthropic_key:ro"
+      - "${STALENESS_OUT:-./out}:/out"

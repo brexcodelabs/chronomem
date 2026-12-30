@@ -1,0 +1,6 @@
+.git
+deploy/secrets
+*.dump
+.env*
+docs
+eval/staleness/out
