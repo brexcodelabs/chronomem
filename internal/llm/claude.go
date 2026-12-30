@@ -72,7 +72,7 @@ func (c *Claude) CompleteJSON(ctx context.Context, r Request) (Completion, error
 		return Completion{}, err
 	}
 	if out.StopReason != "end_turn" {
-		return Completion{}, fmt.Errorf("resposta interrompida: stop_reason %q", out.StopReason)
+		return Completion{}, fmt.Errorf("%w: stop_reason %q", ErrUnusable, out.StopReason)
 	}
 	// A resposta pode começar com blocos de raciocínio; o JSON está no último bloco de texto.
 	for i := len(out.Content) - 1; i >= 0; i-- {

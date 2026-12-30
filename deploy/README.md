@@ -11,16 +11,20 @@ printf 'CHRONOMEM_VERSION=%s\nCHRONOMEM_PUBLIC_URL=https://mem.exemplo.com\n' "$
 install -d -m 700 secrets
 for s in db_password db_app_password; do openssl rand -hex 24 | tr -d '\n' > secrets/$s; done
 nano secrets/tunnel_token            # token do túnel, do painel da Cloudflare
-chown -R 65532:65532 secrets && chmod 400 secrets/*
 
 docker compose build app
+read -rs SENHA && printf '%s\n' "$SENHA" | docker run -i --rm "chronomem:$(git rev-parse --short HEAD)" review-key > secrets/review_key; unset SENHA
+chown -R 65532:65532 secrets && chmod 400 secrets/*
+
 docker compose run --rm migrate
 docker compose up -d
 ```
 
+O `review-key` mostra um endereço `otpauth://`. Cadastre o `secret` dele no aplicativo de códigos do celular.
+
 No painel da Cloudflare, aponte o hostname do túnel para `http://app:8080`.
 
-A pasta `secrets/` não entra na cópia de segurança. Guarde os três valores no seu gerenciador de senhas.
+A pasta `secrets/` não entra na cópia de segurança. Guarde os valores no seu gerenciador de senhas.
 
 ## 2. Ligar uma máquina
 
@@ -62,14 +66,35 @@ chronomem spool status    # na fila, enviados, recusados e o último erro
 chronomem spool replay    # reenvia agora; repetir não duplica
 ```
 
-## 3. Atualizar
+## 3. Extrair e aprovar
+
+Sem a chave do OpenRouter, o servidor captura os turnos e a fila espera. Para ligar a extração:
+
+1. Rode `chronomem doctor` com a chave e confirme `zdr` e extração nos dois modelos.
+2. Grave a chave em `secrets/openrouter_key` e descomente as três linhas `openrouter_key` do `docker-compose.yml`.
+3. `docker compose up -d`
+
+O servidor confere de novo o `zdr` antes de enviar e a cada 6 horas. Sem essa garantia, ou acima de US$ 0,50 em 24 horas, ele para e avisa no painel.
+
+As propostas ficam em `https://mem.exemplo.com/review`, com senha e código do celular. A sessão dura 15 minutos.
+
+| Proposta | O que acontece |
+|---|---|
+| Regra de negócio | Sempre espera você |
+| Mudança em algo já gravado | Sempre espera você |
+| Afirmação do agente, sem prova no pedido ou no código | Sempre espera você |
+| Fato técnico novo, com prova no código ou no pedido | Entra como "não revisado"; dá para retirar |
+
+Proposta sem decisão expira em 14 dias.
+
+## 4. Atualizar
 
 ```bash
 git pull && sed -i "s/^CHRONOMEM_VERSION=.*/CHRONOMEM_VERSION=$(git rev-parse --short HEAD)/" .env
 docker compose build app && docker compose run --rm migrate && docker compose up -d
 ```
 
-## 4. Cópia de segurança
+## 5. Cópia de segurança
 
 Instale o `restic` e crie `/etc/chronomem/backup.env`, modo 0600, com `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE` e as credenciais do bucket. O bucket precisa ficar fora da VPS.
 
@@ -83,7 +108,7 @@ systemctl start chronomem-backup && ./backup/restore-test.sh
 
 Rode `restore-test.sh` uma vez por mês. Ele restaura em um Postgres descartável e não toca no banco real.
 
-## 5. Restaurar de verdade
+## 6. Restaurar de verdade
 
 **Apaga o banco atual.** O papel do servidor não vem na cópia; o `migrate` o recria.
 

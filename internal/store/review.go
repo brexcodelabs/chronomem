@@ -1,0 +1,214 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+const (
+	reviewer       = "revisor" // o painel tem uma pessoa só, autenticada por senha e código
+	maxPendingRows = 200
+	maxActiveRows  = 500
+	maxFailedRows  = 50
+)
+
+// ErrStale indica que o item já saiu do estado que a tela mostrava.
+var ErrStale = errors.New("o item já foi decidido")
+
+var uuidFormat = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
+type Quote struct {
+	Source string `json:"source"`
+	Quote  string `json:"quote"`
+	Agent  string `json:"agent"`
+}
+
+type Value struct {
+	Ref       int       `json:"ref"`
+	Title     string    `json:"title"`
+	Body      string    `json:"body"`
+	ValidFrom time.Time `json:"valid_from"`
+	Similar   bool      `json:"similar"` // só é trocado se a pessoa disser que o assunto é o mesmo
+}
+
+// Proposal é o que a pessoa decide: o valor novo, o que ele troca e as citações que o sustentam.
+type Proposal struct {
+	ID           string
+	Ref          int
+	Project      string
+	Module       *string
+	Topic        string
+	Kind         string
+	Title        string
+	Body         string
+	Reason       *string
+	Origin       string
+	ValidFrom    time.Time
+	ProposedAt   time.Time
+	Contradicts  bool
+	SimilarTopic *string
+	Replaces     []Value
+	Quotes       []Quote
+}
+
+// Proposals agrupa por assunto, na ordem em que chegaram.
+func (s *Store) Proposals(ctx context.Context) ([]Proposal, error) {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	rows, err := s.pool.Query(ctx, `
+		SELECT n.id::text, n.ref, p.slug, pm.name, t.key, n.kind::text, n.title, n.body, n.reason, n.origin::text,
+		       lower(n.valid_during), n.proposed_at,
+		       EXISTS (SELECT 1 FROM memory_edges e WHERE e.src = n.lineage_id AND e.kind = 'CONTRADICTS'), st.key,
+		       coalesce((SELECT jsonb_agg(jsonb_build_object('ref', m.ref, 'title', m.title, 'body', m.body,
+		                                  'valid_from', lower(m.valid_during), 'similar', m.topic_id <> n.topic_id AND m.lineage_id IS DISTINCT FROM n.supersedes) ORDER BY lower(m.valid_during) DESC)
+		                   FROM memory_items m
+		                  WHERE m.project_id = n.project_id AND m.status = 'active' AND upper_inf(m.recorded_during) AND upper_inf(m.valid_during)
+		                    AND (m.lineage_id = n.supersedes
+		                         OR (m.scope_key = n.scope_key AND ((n.single_value AND m.topic_id = n.topic_id) OR m.topic_id = n.similar_topic)))), '[]'),
+		       coalesce((SELECT jsonb_agg(jsonb_build_object('source', v.source, 'quote', v.quote, 'agent', e.agent) ORDER BY e.occurred_at, v.quote)
+		                   FROM item_evidence v JOIN episodes e ON e.id = v.episode_id WHERE v.lineage_id = n.lineage_id), '[]')
+		  FROM memory_items n JOIN projects p ON p.id = n.project_id JOIN topics t ON t.id = n.topic_id
+		  LEFT JOIN project_modules pm ON pm.id = n.module_id LEFT JOIN topics st ON st.id = n.similar_topic
+		 WHERE n.status = 'pending_approval'
+		 ORDER BY p.slug, min(n.proposed_at) OVER (PARTITION BY n.topic_id), t.key, n.proposed_at LIMIT $1`, maxPendingRows)
+	if err != nil {
+		return nil, fmt.Errorf("ler propostas: %w", err)
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Proposal])
+	if err != nil {
+		return nil, fmt.Errorf("ler propostas: %w", err)
+	}
+	return found, nil
+}
+
+type ActiveItem struct {
+	ID          string
+	Ref         int
+	Project     string
+	Module      *string
+	Topic       string
+	Kind        string
+	Title       string
+	Body        string
+	Approved    bool
+	NeedsReview bool
+	ValidFrom   time.Time
+}
+
+func (s *Store) ActiveItems(ctx context.Context) ([]ActiveItem, error) {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	rows, err := s.pool.Query(ctx, `
+		SELECT m.id::text, m.ref, p.slug, pm.name, t.key, m.kind::text, m.title, m.body, m.approved_by IS NOT NULL, m.needs_review,
+		       lower(m.valid_during)
+		  FROM memory_items m JOIN projects p ON p.id = m.project_id JOIN topics t ON t.id = m.topic_id
+		  LEFT JOIN project_modules pm ON pm.id = m.module_id
+		 WHERE m.status = 'active' AND upper_inf(m.recorded_during) AND upper_inf(m.valid_during)
+		 ORDER BY p.slug, m.kind, m.ref LIMIT $1`, maxActiveRows)
+	if err != nil {
+		return nil, fmt.Errorf("ler memória: %w", err)
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ActiveItem])
+	if err != nil {
+		return nil, fmt.Errorf("ler memória: %w", err)
+	}
+	return found, nil
+}
+
+type FailedEpisode struct {
+	ID         string
+	Project    string
+	Agent      string
+	OccurredAt time.Time
+	Reason     string
+}
+
+type QueueStatus struct {
+	Queued   int
+	Waiting  *string // motivo do episódio que está em espera há mais tempo
+	SpentDay float64
+	Failed   []FailedEpisode
+}
+
+func (s *Store) QueueStatus(ctx context.Context) (QueueStatus, error) {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	var q QueueStatus
+	if err := s.pool.QueryRow(ctx, `SELECT count(*), (SELECT extraction_note FROM episodes
+		 WHERE state = 'queued' AND extraction_note IS NOT NULL AND next_attempt_at > now() ORDER BY occurred_at LIMIT 1)
+		FROM episodes WHERE state = 'queued'`).Scan(&q.Queued, &q.Waiting); err != nil {
+		return QueueStatus{}, fmt.Errorf("ler fila: %w", err)
+	}
+	var err error
+	if q.SpentDay, err = s.SpentLastDay(ctx); err != nil {
+		return QueueStatus{}, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT e.id::text, p.slug, e.agent::text, e.occurred_at, coalesce(e.extraction_note, '')
+		FROM episodes e JOIN projects p ON p.id = e.project_id WHERE e.state = 'failed' ORDER BY e.occurred_at DESC LIMIT $1`, maxFailedRows)
+	if err != nil {
+		return QueueStatus{}, fmt.Errorf("ler falhas: %w", err)
+	}
+	if q.Failed, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FailedEpisode]); err != nil {
+		return QueueStatus{}, fmt.Errorf("ler falhas: %w", err)
+	}
+	return q, nil
+}
+
+// Approve ativa a proposta. from zero mantém a data proposta.
+func (s *Store) Approve(ctx context.Context, item string, from time.Time, sameTopic bool) error {
+	var at *time.Time
+	if !from.IsZero() {
+		at = &from
+	}
+	return s.decide(ctx, item, `SELECT approve_item($1, $2, $3, $4)`, reviewer, at, sameTopic)
+}
+
+func (s *Store) Reject(ctx context.Context, item string) error {
+	return s.decide(ctx, item, `SELECT close_pending($1, $2, 'reject')`, reviewer)
+}
+
+func (s *Store) Retract(ctx context.Context, item string) error {
+	return s.decide(ctx, item, `SELECT retract_item($1, $2)`, reviewer)
+}
+
+func (s *Store) decide(ctx context.Context, item, sql string, args ...any) error { // any: parâmetros do pgx
+	if !uuidFormat.MatchString(item) {
+		return ErrNotFound
+	}
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	_, err := s.pool.Exec(ctx, sql, append([]any{item}, args...)...)
+	var db *pgconn.PgError
+	if errors.As(err, &db) && (db.Code == "55000" || db.Code == "P0002") {
+		return ErrStale
+	}
+	if err != nil {
+		return fmt.Errorf("gravar decisão: %w", err)
+	}
+	return nil
+}
+
+// RetryEpisode devolve um episódio que falhou para a fila.
+func (s *Store) RetryEpisode(ctx context.Context, episode string) error {
+	if !uuidFormat.MatchString(episode) {
+		return ErrNotFound
+	}
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	tag, err := s.pool.Exec(ctx, `UPDATE episodes SET state = 'queued', attempts = 0, next_attempt_at = now(), extraction_note = NULL
+		WHERE id = $1 AND state = 'failed'`, episode)
+	if err != nil {
+		return fmt.Errorf("devolver episódio à fila: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrStale
+	}
+	s.notifyQueued()
+	return nil
+}

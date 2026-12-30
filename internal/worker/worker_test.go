@@ -1,0 +1,333 @@
+package worker
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/brexcodelabs/chronomem/extractor"
+	"github.com/brexcodelabs/chronomem/internal/llm"
+	"github.com/brexcodelabs/chronomem/internal/store"
+	"github.com/brexcodelabs/chronomem/internal/storetest"
+)
+
+// fake responde com o que o teste mandar e guarda o que recebeu.
+type fake struct {
+	mu       sync.Mutex
+	noZDR    bool
+	requests []llm.Request
+	answer   func(r llm.Request) (string, error)
+	cost     float64
+}
+
+func (f *fake) ZDREndpoints(context.Context) ([]llm.Endpoint, error) {
+	var out []llm.Endpoint
+	for i, model := range extractor.Models {
+		if f.noZDR && i == 1 {
+			continue
+		}
+		out = append(out, llm.Endpoint{ModelID: model, ProviderName: "teste", SupportedParameters: []string{"structured_outputs"}})
+	}
+	return out, nil
+}
+
+func (f *fake) CompleteJSON(_ context.Context, r llm.Request) (llm.Completion, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.requests = append(f.requests, r)
+	text, err := f.answer(r)
+	return llm.Completion{Content: text, Model: r.Models[0], Provider: "teste", InputTokens: 10, OutputTokens: 5, CostUSD: f.cost}, err
+}
+
+type item map[string]any // any: JSON que o modelo devolveria
+
+func says(t *testing.T, items ...item) func(llm.Request) (string, error) {
+	t.Helper()
+	list := []item{}
+	for _, change := range items {
+		full := item{"op": "ADD", "target_ref": nil, "kind": "BUSINESS_RULE", "topic_key": "cobranca.multa", "single_value": true,
+			"scope": "project", "title": "Multa a partir de R$ 100", "body": "Multa de 2% a partir de R$ 100.", "reason": nil,
+			"valid_from": nil, "confidence": 0.9, "anchors": []any{},
+			"evidence": []any{map[string]any{"source": "pedido", "quote": "a multa vale a partir de 100"}}}
+		for k, v := range change {
+			full[k] = v
+		}
+		list = append(list, full)
+	}
+	raw, err := json.Marshal(map[string]any{"discard_reason": nil, "items": list})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(llm.Request) (string, error) { return string(raw), nil }
+}
+
+func quote(source, text string) []any { return []any{map[string]any{"source": source, "quote": text}} }
+
+func setup(t *testing.T) (*storetest.Fixture, *fake, *Worker) {
+	t.Helper()
+	f := storetest.Open(t)
+	model := &fake{}
+	return f, model, New(f.Store, model, slog.New(slog.NewTextHandler(io.Discard, nil)))
+}
+
+var turn = store.Episode{UserIntent: "a multa vale a partir de 100", Diff: "+const banco = 'postgres'", AssistantFinal: "feito, tudo aprovado"}
+
+const summary = `SELECT string_agg(ref || ':' || status || ':' || origin || ':' || kind, ' ' ORDER BY ref) FROM memory_items WHERE upper_inf(recorded_during)`
+
+func TestQuarantine(t *testing.T) {
+	f, model, w := setup(t)
+	model.answer = says(t,
+		item{},
+		item{"kind": "ARCHITECTURE", "topic_key": "banco.motor", "title": "Banco é Postgres", "body": "Usa Postgres.", "evidence": quote("diff", "const banco = 'postgres'")},
+		item{"kind": "FEATURE", "topic_key": "agente.diz", "title": "Tudo aprovado", "body": "O agente disse.", "evidence": quote("resposta_do_agente", "feito, tudo aprovado")},
+		item{"topic_key": "inventada.citacao", "title": "Regra inventada", "evidence": quote("pedido", "isto nunca foi dito")},
+		item{"kind": "ARCHITECTURE", "op": "SUPERSEDE", "target_ref": 99, "topic_key": "alvo.falso", "title": "Troca de um alvo falso", "evidence": quote("diff", "const banco = 'postgres'")},
+	)
+	id := f.Turn(t, turn)
+	if wait := w.step(t.Context()); wait != 0 {
+		t.Fatalf("espera %v, pausa %q", wait, w.Paused())
+	}
+	want := "1:pending_approval:user_prompt:BUSINESS_RULE 2:active:code_diff:ARCHITECTURE 3:pending_approval:assistant_claim:FEATURE 4:pending_approval:code_diff:ARCHITECTURE"
+	if got := f.Text(t, summary); got != want {
+		t.Errorf("itens = %s", got)
+	}
+	if note := f.Text(t, `SELECT state || ' ' || extraction_note FROM episodes WHERE id = $1`, id); !strings.HasPrefix(note, "extracted item 3: sem citação válida") {
+		t.Errorf("nota = %q", note)
+	}
+	if got := f.Text(t, `SELECT count(*) || ' ' || (SELECT count(*) FROM llm_calls) FROM item_evidence`); got != "4 1" {
+		t.Errorf("citações e chamadas = %s", got)
+	}
+	if w.step(t.Context()) != idleWait || len(model.requests) != 1 {
+		t.Error("o mesmo episódio foi extraído de novo")
+	}
+}
+
+// A regra muda, a pessoa aprova, e o valor antigo sai do índice mas fica na linha do tempo.
+func TestRuleChange(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	model.answer = says(t, item{"title": "Multa acima de R$ 100", "body": "Multa só acima de R$ 100."})
+	f.Turn(t, turn)
+	w.step(ctx)
+	approveAll(t, f)
+	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "kind": "FEATURE", "topic_key": "outro.nome", "scope": "module"})
+	f.Turn(t, turn)
+	w.step(ctx)
+	if !strings.Contains(model.requests[1].User, "[1] cobranca.multa | Multa acima de R$ 100") {
+		t.Error("o fato ativo não foi enviado ao modelo")
+	}
+	if got := f.Text(t, summary); got != "1:active:user_prompt:BUSINESS_RULE 2:pending_approval:user_prompt:BUSINESS_RULE" {
+		t.Fatalf("a troca não respeitou o tipo do alvo: %s", got)
+	}
+	approveAll(t, f)
+	sess, err := f.Store.Session(ctx, f.ID, f.Session.Ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, err := f.Store.Index(ctx, sess)
+	if err != nil || len(index.Rules) != 1 || index.Rules[0].Text != "Multa de 2% a partir de R$ 100." || len(index.Alerts) != 0 {
+		t.Errorf("índice = %+v, %v", index, err)
+	}
+	line, _, err := f.Store.Timeline(ctx, sess, "cobranca.multa", time.Time{})
+	if err != nil || len(line) != 2 || line[0].SupersededBy == nil || *line[0].SupersededBy != 2 {
+		t.Errorf("linha do tempo = %+v, %v", line, err)
+	}
+}
+
+func approveAll(t *testing.T, f *storetest.Fixture) {
+	t.Helper()
+	pending, err := f.Store.Proposals(t.Context())
+	if err != nil || len(pending) == 0 {
+		t.Fatalf("propostas = %v, %v", pending, err)
+	}
+	for _, p := range pending {
+		if err := f.Store.Approve(t.Context(), p.ID, time.Time{}, p.SimilarTopic != nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestConfirmContradictAndSimilar(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	next := func(e store.Episode, items ...item) {
+		t.Helper()
+		model.answer = says(t, items...)
+		f.Turn(t, e)
+		if w.step(ctx) != 0 {
+			t.Fatalf("não extraiu: %s", w.Paused())
+		}
+	}
+	next(turn, item{})
+	approveAll(t, f)
+	const counted = `SELECT confirmations || ' ' || needs_review FROM memory_items WHERE ref = 1 AND upper_inf(recorded_during)`
+
+	confirm := item{"op": "CONFIRM", "target_ref": 1}
+	next(turn, confirm)
+	pasted := turn
+	pasted.IntentPasted = true
+	next(pasted, confirm)
+	next(turn, item{"op": "CONFIRM", "target_ref": 1, "evidence": quote("resposta_do_agente", "feito, tudo aprovado")})
+	if got := f.Text(t, counted); got != "1 false" {
+		t.Errorf("só o pedido digitado confirma: %s", got)
+	}
+	next(turn, item{}) // o modelo repete como novo o que já existe
+	if got := f.Text(t, summary); got != "1:active:user_prompt:BUSINESS_RULE" {
+		t.Errorf("duplicou: %s", got)
+	}
+
+	next(turn, item{"op": "CONTRADICTS", "target_ref": 1, "title": "Multa de 5%", "body": "Multa de 5%."})
+	if got := f.Text(t, counted); got != "2 true" {
+		t.Errorf("depois da contradição = %s", got)
+	}
+	pending, err := f.Store.Proposals(ctx)
+	if err != nil || len(pending) != 1 || !pending[0].Contradicts || len(pending[0].Replaces) != 1 || pending[0].Replaces[0].Ref != 1 {
+		t.Fatalf("propostas = %+v, %v", pending, err)
+	}
+	if err := f.Store.Reject(ctx, pending[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Text(t, counted); got != "2 false" {
+		t.Errorf("a dúvida não saiu com a recusa: %s", got)
+	}
+	if err := f.Store.Reject(ctx, pending[0].ID); err != store.ErrStale {
+		t.Errorf("recusar duas vezes = %v", err)
+	}
+
+	next(turn, item{"topic_key": "cobranca.multas", "title": "Multa de 7%", "body": "Multa de 7%."})
+	pending, err = f.Store.Proposals(ctx)
+	if err != nil || len(pending) != 1 || pending[0].SimilarTopic == nil || !pending[0].Replaces[0].Similar {
+		t.Fatalf("assunto parecido = %+v, %v", pending, err)
+	}
+	approveAll(t, f)
+	if got := f.Text(t, `SELECT string_agg(title, ',') FROM memory_items WHERE status = 'active' AND upper_inf(recorded_during) AND upper_inf(valid_during)`); got != "Multa de 7%" {
+		t.Errorf("vigente = %s", got)
+	}
+	next(turn, item{"topic_key": "cobranca.multas", "title": "Multa de 8%", "body": "Multa de 8%."})
+	if got := f.Text(t, `SELECT t.key FROM memory_items m JOIN topics t ON t.id = m.topic_id WHERE m.title = 'Multa de 8%'`); got != "cobranca.multa" {
+		t.Errorf("o nome unido criou outro assunto: %s", got)
+	}
+}
+
+func TestFailures(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	state := func(id string) string {
+		return f.Text(t, `SELECT state || ' ' || attempts || ' ' || (next_attempt_at > now()) FROM episodes WHERE id = $1`, id)
+	}
+	again := func() {
+		f.Text(t, `WITH u AS (UPDATE episodes SET next_attempt_at = now() RETURNING 1) SELECT count(*)::text FROM u`)
+	}
+	fails := func(status int) func(llm.Request) (string, error) {
+		return func(llm.Request) (string, error) {
+			return "", &llm.APIError{Service: "teste", Status: status, Message: "erro"}
+		}
+	}
+
+	first := f.Turn(t, turn)
+	second := f.Turn(t, turn)
+	model.answer = fails(503)
+	w.step(ctx)
+	if got := state(first); got != "queued 1 true" {
+		t.Errorf("depois do 503 = %s", got)
+	}
+	if w.step(ctx) != idleWait || state(second) != "queued 0 false" {
+		t.Error("o segundo turno passou na frente do primeiro")
+	}
+	for range maxAttempts - 1 {
+		again()
+		w.step(ctx)
+	}
+	if got := state(first); !strings.HasPrefix(got, "failed 8") {
+		t.Errorf("depois de 8 falhas = %s", got)
+	}
+
+	model.answer = fails(402)
+	for range 3 {
+		again()
+		w.step(ctx)
+	}
+	if got := state(second); got != "queued 0 true" {
+		t.Errorf("falta de saldo descontou tentativa: %s", got)
+	}
+
+	// Resposta inutilizável: uma nova chance só com a reserva, e depois falha.
+	model.requests = nil
+	model.answer = func(llm.Request) (string, error) { return `{"items": "não é lista"}`, nil }
+	again()
+	w.step(ctx)
+	if got := state(second); !strings.HasPrefix(got, "failed") || len(model.requests) != 2 || len(model.requests[1].Models) != 1 || model.requests[1].Models[0] != extractor.Models[1] {
+		t.Errorf("fora do schema = %s, pedidos %d", got, len(model.requests))
+	}
+	if err := f.Store.RetryEpisode(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	model.answer = says(t, item{})
+	w.step(ctx)
+	if got := state(first); !strings.HasPrefix(got, "extracted") {
+		t.Errorf("depois de tentar de novo = %s", got)
+	}
+}
+
+func TestPausesBeforeSending(t *testing.T) {
+	f, model, w := setup(t)
+	f.Turn(t, turn)
+	f.Turn(t, turn)
+	model.answer, model.cost, model.noZDR = says(t), DailyBudget, true
+	if w.step(t.Context()) != pausedWait || len(model.requests) != 0 || !strings.Contains(w.Paused(), "sem retenção") {
+		t.Errorf("enviou sem garantia de privacidade: %q", w.Paused())
+	}
+	model.noZDR = false
+	w.step(t.Context())
+	if w.step(t.Context()) != pausedWait || len(model.requests) != 1 || !strings.Contains(w.Paused(), "teto") {
+		t.Errorf("passou do teto: %d pedidos, %q", len(model.requests), w.Paused())
+	}
+}
+
+func TestRunWakesUpAndStops(t *testing.T) {
+	f, model, w := setup(t)
+	model.answer = says(t, item{})
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { w.Run(ctx); close(done) }()
+	time.Sleep(200 * time.Millisecond) // o worker já está esperando
+	f.Turn(t, turn)
+	deadline := time.Now().Add(10 * time.Second)
+	for f.Text(t, `SELECT state::text FROM episodes`) != "extracted" {
+		if time.Now().After(deadline) {
+			t.Fatal("o episódio novo não acordou o worker")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("o worker não parou")
+	}
+}
+
+// Nem com SQL livre o papel do servidor escreve direto na memória ou desfaz a quarentena.
+func TestAppRoleCannotBypass(t *testing.T) {
+	f, model, w := setup(t)
+	model.answer = says(t, item{})
+	f.Turn(t, turn)
+	w.step(t.Context())
+	conn := f.AppConn(t)
+	for _, sql := range []string{
+		`UPDATE memory_items SET status = 'active', approved_by = 'x'`,
+		`INSERT INTO item_evidence SELECT lineage_id, episode_id, 'user_prompt', 'citação falsa' FROM item_evidence`,
+		`DELETE FROM review_events`,
+		`SELECT clear_contradictions(uuidv7(), 'x')`,
+		`CREATE OR REPLACE FUNCTION initial_status(p_kind item_kind, p_origin trust_origin, p_changes_existing boolean) RETURNS item_status LANGUAGE sql AS $$ SELECT 'active'::item_status $$`,
+	} {
+		if _, err := conn.Exec(t.Context(), sql); err == nil {
+			t.Errorf("deveria ser negado: %s", sql)
+		}
+	}
+}

@@ -1,14 +1,18 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 	"text/tabwriter"
 	"time"
 
@@ -17,9 +21,12 @@ import (
 	"github.com/brexcodelabs/chronomem/db"
 	"github.com/brexcodelabs/chronomem/internal/client"
 	"github.com/brexcodelabs/chronomem/internal/config"
+	"github.com/brexcodelabs/chronomem/internal/llm"
 	"github.com/brexcodelabs/chronomem/internal/migrate"
+	"github.com/brexcodelabs/chronomem/internal/review"
 	"github.com/brexcodelabs/chronomem/internal/server"
 	"github.com/brexcodelabs/chronomem/internal/store"
+	"github.com/brexcodelabs/chronomem/internal/worker"
 )
 
 const (
@@ -61,7 +68,16 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, ou
 		return err
 	}
 	log := slog.New(slog.NewJSONHandler(out, nil))
-	handler, err := server.New(st, log, publicURL, version)
+	extraction, err := startExtraction(ctx, st, getenv, log)
+	if err != nil {
+		return err
+	}
+	defer extraction.wait()
+	panel, err := openPanel(st, getenv, publicURL, extraction.paused, log)
+	if err != nil {
+		return err
+	}
+	handler, err := server.New(st, log, publicURL, version, panel)
 	if err != nil {
 		return err
 	}
@@ -87,6 +103,72 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, ou
 		return fmt.Errorf("encerrar conexões: %w", err)
 	}
 	log.InfoContext(drain, "encerrado")
+	return nil
+}
+
+type extraction struct {
+	paused func() string
+	wait   func()
+}
+
+// startExtraction liga o worker. Sem a chave do OpenRouter, o servidor segue capturando e a fila espera.
+func startExtraction(ctx context.Context, st *store.Store, getenv func(string) string, log *slog.Logger) (extraction, error) {
+	key, err := config.Secret(getenv, "CHRONOMEM_OPENROUTER_KEY_FILE")
+	if errors.Is(err, config.ErrNotSet) {
+		log.WarnContext(ctx, "extração desligada", "motivo", err.Error())
+		return extraction{func() string { return "falta a chave do OpenRouter" }, func() {}}, nil
+	}
+	if err != nil {
+		return extraction{}, err
+	}
+	w := worker.New(st, llm.New(key), log)
+	ctx, cancel := context.WithCancel(ctx)
+	var running sync.WaitGroup
+	running.Go(func() { w.Run(ctx) })
+	return extraction{w.Paused, func() { cancel(); running.Wait() }}, nil
+}
+
+// openPanel devolve nil sem erro quando o painel não foi configurado.
+func openPanel(st *store.Store, getenv func(string) string, publicURL string, paused func() string, log *slog.Logger) (http.Handler, error) {
+	raw, err := config.Secret(getenv, "CHRONOMEM_REVIEW_KEY_FILE")
+	if errors.Is(err, config.ErrNotSet) {
+		log.Warn("painel de revisão desligado", "motivo", err.Error())
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	key, err := review.ParseKey(raw)
+	if err != nil {
+		return nil, err
+	}
+	public, err := url.Parse(publicURL)
+	if err != nil {
+		return nil, fmt.Errorf("CHRONOMEM_PUBLIC_URL: %w", err)
+	}
+	return review.New(st, key, public.Scheme+"://"+public.Host, paused, log)
+}
+
+// runReviewKey escreve o segredo na saída, para ir direto a um arquivo, e as instruções na saída de erro.
+func runReviewKey(args []string, in io.Reader, out, instructions io.Writer) error {
+	flags := newFlags("review-key")
+	account := flags.String("account", "revisor", "nome que aparece no aplicativo de códigos")
+	if err := parse(flags, args, 0); err != nil {
+		return err
+	}
+	fmt.Fprintf(instructions, "Digite uma senha de %d caracteres ou mais e tecle Enter:\n", review.MinPassword)
+	line, err := bufio.NewReader(io.LimitReader(in, 1024)).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return fmt.Errorf("ler senha: %w", err)
+	}
+	key, uri, err := review.NewKey(strings.TrimRight(line, "\r\n"), *account)
+	if err != nil {
+		return err
+	}
+	if err := json.NewEncoder(out).Encode(key); err != nil {
+		return fmt.Errorf("gravar chave: %w", err)
+	}
+	fmt.Fprintf(instructions, "Cadastre no aplicativo de códigos do celular. Este endereço não aparece de novo:\n%s\n", uri)
 	return nil
 }
 

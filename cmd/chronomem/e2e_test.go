@@ -41,7 +41,7 @@ func TestHooksToDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	h, err := server.New(st, slog.New(slog.NewTextHandler(io.Discard, nil)), "https://mem.exemplo.com", "teste")
+	h, err := server.New(st, slog.New(slog.NewTextHandler(io.Discard, nil)), "https://mem.exemplo.com", "teste", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

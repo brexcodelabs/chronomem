@@ -388,10 +388,12 @@ type Episode struct {
 	NoiseReason    string
 }
 
+const modelKeyPrefix = "mcp:"
+
 // RecordDecision guarda a decisão como episódio na fila. O prefixo "mcp:" marca que a citação veio do modelo, não do hook:
 // a extração não pode tratá-la como fala comprovada do usuário.
 func (s *Store) RecordDecision(ctx context.Context, sess Session, id Identity, clientKey, decision, quote string) (episode string, duplicate bool, err error) {
-	return s.AddEpisode(ctx, sess, id, Episode{Key: "mcp:" + clientKey, OccurredAt: time.Now(), UserIntent: quote,
+	return s.AddEpisode(ctx, sess, id, Episode{Key: modelKeyPrefix + clientKey, OccurredAt: time.Now(), UserIntent: quote,
 		AssistantFinal: decision, DiffStat: json.RawMessage("{}"), Attribution: "agent"})
 }
 
@@ -427,6 +429,9 @@ func (s *Store) AddEpisode(ctx context.Context, sess Session, id Identity, e Epi
 	}
 	if err != nil {
 		return "", false, fmt.Errorf("gravar episódio: %w", err)
+	}
+	if !duplicate && state == "queued" {
+		s.notifyQueued()
 	}
 	return episode, duplicate, nil
 }

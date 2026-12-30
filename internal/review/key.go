@@ -1,0 +1,107 @@
+// Package review é o painel onde uma pessoa aprova o que os agentes propõem. Nenhum token de agente entra aqui.
+package review
+
+import (
+	"crypto/hmac"
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha1" // exigido pelo TOTP que os aplicativos de celular implementam (RFC 6238)
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base32"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	MinPassword = 12
+	iterations  = 600_000 // mínimo da OWASP para PBKDF2 com SHA-256
+	totpStep    = 30
+)
+
+var base32Text = base32.StdEncoding.WithPadding(base32.NoPadding)
+
+// Key é o conteúdo do segredo review_key. Fica fora do banco: ler o banco não basta para aprovar.
+type Key struct {
+	Salt       []byte `json:"salt"`
+	Password   []byte `json:"password"`
+	Iterations int    `json:"iterations"`
+	TOTP       []byte `json:"totp"`
+
+	mu       sync.Mutex
+	lastStep uint64
+}
+
+// NewKey cria a chave e o endereço que o aplicativo de códigos do celular lê.
+func NewKey(password, account string) (*Key, string, error) {
+	if len([]rune(password)) < MinPassword {
+		return nil, "", fmt.Errorf("a senha precisa ter %d caracteres ou mais", MinPassword)
+	}
+	k := &Key{Salt: make([]byte, 16), TOTP: make([]byte, 20), Iterations: iterations}
+	_, _ = rand.Read(k.Salt) // desde o Go 1.24, nunca devolve erro
+	_, _ = rand.Read(k.TOTP)
+	var err error
+	if k.Password, err = k.derive(password); err != nil {
+		return nil, "", err
+	}
+	uri := url.URL{Scheme: "otpauth", Host: "totp", Path: "/ChronoMem:" + account,
+		RawQuery: url.Values{"secret": {base32Text.EncodeToString(k.TOTP)}, "issuer": {"ChronoMem"}}.Encode()}
+	return k, uri.String(), nil
+}
+
+func ParseKey(raw string) (*Key, error) {
+	var k Key
+	if err := json.Unmarshal([]byte(raw), &k); err != nil {
+		return nil, errors.New("review_key inválida; crie outra com chronomem review-key")
+	}
+	if len(k.Salt) < 16 || len(k.Password) != sha256.Size || len(k.TOTP) < 16 || k.Iterations < iterations {
+		return nil, errors.New("review_key incompleta; crie outra com chronomem review-key")
+	}
+	return &k, nil
+}
+
+func (k *Key) derive(password string) ([]byte, error) {
+	sum, err := pbkdf2.Key(sha256.New, password, k.Salt, k.Iterations, sha256.Size)
+	if err != nil {
+		return nil, fmt.Errorf("derivar senha: %w", err)
+	}
+	return sum, nil
+}
+
+// Check confere senha e código sempre juntos, para o erro não dizer qual dos dois está certo. Cada código vale uma vez.
+func (k *Key) Check(password, code string, now time.Time) (bool, error) {
+	sum, err := k.derive(password)
+	if err != nil {
+		return false, err
+	}
+	rightPassword := subtle.ConstantTimeCompare(sum, k.Password) == 1
+	code = strings.ReplaceAll(strings.TrimSpace(code), " ", "")
+	current := uint64(now.Unix()) / totpStep
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	matched := uint64(0)
+	for step := current - 1; step <= current+1; step++ { // tolera um passo de diferença no relógio
+		if step > k.lastStep && subtle.ConstantTimeCompare([]byte(k.code(step)), []byte(code)) == 1 {
+			matched = step
+		}
+	}
+	if !rightPassword || matched == 0 {
+		return false, nil
+	}
+	k.lastStep = matched
+	return true, nil
+}
+
+func (k *Key) code(step uint64) string {
+	mac := hmac.New(sha1.New, k.TOTP)
+	_, _ = mac.Write(binary.BigEndian.AppendUint64(nil, step)) // hash.Hash nunca devolve erro
+	sum := mac.Sum(nil)
+	at := sum[len(sum)-1] & 0x0f
+	return fmt.Sprintf("%06d", (binary.BigEndian.Uint32(sum[at:at+4])&0x7fffffff)%1_000_000)
+}

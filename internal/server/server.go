@@ -41,8 +41,8 @@ type Server struct {
 	episodes *limiter
 }
 
-// New monta as rotas. publicURL define a única origem de navegador aceita.
-func New(st *store.Store, log *slog.Logger, publicURL, version string) (http.Handler, error) {
+// New monta as rotas. publicURL define a única origem de navegador aceita. Sem panel, /review não existe.
+func New(st *store.Store, log *slog.Logger, publicURL, version string, panel http.Handler) (http.Handler, error) {
 	u, err := url.Parse(publicURL)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 		return nil, fmt.Errorf("URL pública inválida: %q", publicURL)
@@ -63,6 +63,10 @@ func New(st *store.Store, log *slog.Logger, publicURL, version string) (http.Han
 	mux.Handle("POST /v1/sessions", protect(http.HandlerFunc(s.startSession)))
 	mux.Handle("POST /v1/episodes", protect(http.HandlerFunc(s.addEpisode)))
 	mux.Handle("POST /v1/links", protect(http.HandlerFunc(s.link)))
+	if panel != nil {
+		mux.Handle("/review", panel)
+		mux.Handle("/review/", panel)
+	}
 	return s.logRequests(mux), nil
 }
 

@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
-	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -31,13 +30,6 @@ type Result struct {
 
 // ClaudeTestModel é o mesmo modelo da reserva no OpenRouter, com o nome usado pela API do Claude.
 const ClaudeTestModel = "claude-haiku-5-5"
-
-// ExtractionModels na ordem de preferência do worker. O claude-haiku-5.5 é reserva: em 30/12/2026, seu único
-// endpoint ZDR com schema estrito era o Google Vertex, que pode reter prompts sinalizados.
-var ExtractionModels = []string{"openai/gpt-6-luna", "anthropic/claude-haiku-5.5"}
-
-// O raciocínio do modelo também conta neste limite; 1.500 cortaria a resposta no meio.
-const maxTokens = 4000
 
 // Dados fictícios: o teste real não envia nada do seu código.
 var sample = extractor.Episode{
@@ -79,51 +71,38 @@ func Models(ctx context.Context, client *llm.Client, models []string) []Result {
 	if err != nil {
 		return []Result{{"lista ZDR", Failed, err.Error()}}
 	}
-	schema, err := extractor.CompactSchema()
-	if err != nil {
-		return []Result{{"schema", Failed, err.Error()}}
-	}
 	var results []Result
 	for _, model := range models {
-		providers := strictProviders(endpoints, model)
+		providers := llm.StrictProviders(endpoints, model)
 		if len(providers) == 0 {
 			results = append(results, Result{"ZDR " + model, Failed, "nenhum endpoint ZDR aceita structured_outputs"})
 			continue
 		}
-		results = append(results, Result{"ZDR " + model, OK, strings.Join(providers, ", ")}, extract(ctx, client, model, schema))
+		results = append(results, Result{"ZDR " + model, OK, strings.Join(providers, ", ")}, extract(ctx, client, model))
 	}
 	return results
 }
 
-func strictProviders(endpoints []llm.Endpoint, model string) []string {
-	var providers []string
-	for _, e := range endpoints {
-		if e.ModelID == model && slices.Contains(e.SupportedParameters, "structured_outputs") && !slices.Contains(providers, e.ProviderName) {
-			providers = append(providers, e.ProviderName)
-		}
-	}
-	return providers
-}
-
-func extract(ctx context.Context, client *llm.Client, model string, schema []byte) Result {
-	done, err := client.CompleteJSON(ctx, request([]string{model}, schema))
-	return judge("extração "+model, done, err)
+func extract(ctx context.Context, client *llm.Client, model string) Result {
+	return attempt(ctx, client, "extração "+model, model)
 }
 
 // Claude testa o prompt e o schema direto na API do Claude. Não comprova nada sobre zdr no OpenRouter.
 func Claude(ctx context.Context, client *llm.Claude, model string) Result {
-	name := "teste na API do Claude, " + model
-	schema, err := extractor.CompactSchema()
+	return attempt(ctx, client, "teste na API do Claude, "+model, model)
+}
+
+type completer interface {
+	CompleteJSON(context.Context, llm.Request) (llm.Completion, error)
+}
+
+func attempt(ctx context.Context, client completer, name, model string) Result {
+	request, err := extractor.Request([]string{model}, sample)
 	if err != nil {
 		return Result{name, Failed, err.Error()}
 	}
-	done, err := client.CompleteJSON(ctx, request([]string{model}, schema))
+	done, err := client.CompleteJSON(ctx, request)
 	return judge(name, done, err)
-}
-
-func request(models []string, schema []byte) llm.Request {
-	return llm.Request{Models: models, System: extractor.SystemPrompt, User: extractor.UserMessage(sample),
-		SchemaName: "memory_extraction", Schema: schema, MaxTokens: maxTokens}
 }
 
 func judge(name string, done llm.Completion, err error) Result {

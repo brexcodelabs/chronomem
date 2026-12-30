@@ -2,12 +2,13 @@
 
 Memória temporal e governança por regras para Claude Code, Codex CLI e Antigravity CLI.
 
-**Estado: M2 (servidor e captura), ainda sem uso na VPS.** Os turnos dos agentes já chegam ao banco, mas a extração de regras só vem no M3. Até lá a memória fica vazia.
+**Estado: M3 em construção, ainda sem uso na VPS.** Captura, extração e painel de aprovação funcionam com dados fictícios. Falta comparar com o ai-memory, que decide se o projeto segue.
 
 | Pasta | Conteúdo |
 |---|---|
 | `cmd/chronomem` | Um binário para o servidor e para a máquina dos agentes |
 | `internal/server`, `store` | Servidor MCP, tokens, identidade de projeto e consultas |
+| `internal/worker`, `review` | Extração dos turnos e painel de aprovação |
 | `internal/client`, `project` | Credenciais, ligação de pastas e âncora |
 | `internal/hook`, `snapshot`, `spool` | Captura dos turnos, diff sem Git e fila de reenvio |
 | `internal/scrub`, `noise`, `anchor` | Segredos, ruído e drift |

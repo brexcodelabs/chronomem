@@ -71,7 +71,7 @@ func start(t testing.TB) fixture {
 	}
 	t.Cleanup(st.Close)
 	logs := &lockedBuffer{}
-	h, err := server.New(st, slog.New(slog.NewJSONHandler(logs, nil)), "https://mem.exemplo.com", "teste")
+	h, err := server.New(st, slog.New(slog.NewJSONHandler(logs, nil)), "https://mem.exemplo.com", "teste", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
