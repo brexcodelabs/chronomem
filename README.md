@@ -2,7 +2,7 @@
 
 Memória temporal e governança por regras para Claude Code, Codex CLI e Antigravity CLI.
 
-**Estado: M3 em construção, ainda sem uso na VPS.** Captura, extração e painel de aprovação funcionam com dados fictícios. Falta comparar com o ai-memory, que decide se o projeto segue.
+**Estado: M4 em construção.** Captura, extração e painel de aprovação funcionam com dados fictícios. A [comparação com o ai-memory](eval/staleness/README.md) mede a qualidade.
 
 | Pasta | Conteúdo |
 |---|---|

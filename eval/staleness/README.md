@@ -1,6 +1,8 @@
 # Comparação com o ai-memory em regras que mudaram
 
-É o portão do M3: se o ChronoMem não servir menos valores obsoletos que o ai-memory, o projeto para.
+Mede a qualidade do ChronoMem contra o ai-memory. Nasceu como portão do M3, que pararia o projeto em empate ou derrota; em 30/12/2026 Matheus decidiu seguir com qualquer resultado.
+
+**Primeira execução (30/12/2026, commit e7f41f1, US$ 0,49):** nenhum valor obsoleto nos dois. Certas no fim, de 60: ChronoMem 23, ai-memory 54. A conferência recusou todo assunto escrito com `_`, e o fato se perdia; a correção veio depois e ainda não foi medida de novo. O ai-memory rodou sem busca por significado.
 
 ## O que roda
 
@@ -11,11 +13,10 @@
 - No ChronoMem, o programa faz o papel da pessoa: aprova a proposta que traz o valor pedido naquele turno e recusa o resto. A quantidade de decisões sai no relatório.
 - No ai-memory, ficam ligadas a consolidação, a captura da resposta e a melhoria automática de cada sessão. A busca por significado fica no padrão dele.
 
-## Regra de decisão, fixada antes da execução
+## Meta
 
 - Conta como obsoleto o valor antigo dado como vigente. Vale a soma dos dois momentos.
-- **Segue:** o ChronoMem tem menos obsoletos. **Para:** empate ou derrota.
-- As respostas certas saem ao lado. Se o ChronoMem ganhar em obsoletos, mas acertar menos no fim, a decisão volta para Matheus: responder "não sei" não é vantagem.
+- A meta é acertar mais que o ai-memory no fim, sem servir valor obsoleto. Responder "não sei" não é vantagem.
 - A nota vem de expressões regulares, sem modelo julgando. Resposta que cita os dois valores sai como `ambiguo` e é lida por uma pessoa.
 
 ## Limites

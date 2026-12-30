@@ -87,6 +87,7 @@ type report struct {
 	Review    reviewCount      `json:"revisao_chronomem"`
 	Failed    int              `json:"episodios_com_falha"`
 	Improved  map[string]int   `json:"melhoria_ai_memory"`
+	Notes     map[string]int   `json:"notas_da_extracao"` // descartes e recusas, com a contagem
 }
 
 func folderName(project int) string { return fmt.Sprintf("projeto-%02d", project+1) }
@@ -184,6 +185,9 @@ func run(ctx context.Context, o options, key string, out io.Writer) (err error) 
 		return err
 	}
 	rep.Failed = len(q.Failed)
+	if rep.Notes, err = ours.notes(ctx); err != nil {
+		return err
+	}
 	return askAll(ctx, o.work, base, cases, systems, atEnd, &rep)
 }
 

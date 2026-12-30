@@ -264,6 +264,22 @@ func (c *chronomem) settle(ctx context.Context) error {
 	return errors.New("chronomem: a fila de extração não terminou")
 }
 
+// notes conta por que a extração descartou turnos ou recusou itens.
+func (c *chronomem) notes(ctx context.Context) (map[string]int, error) {
+	out := map[string]int{}
+	err := c.store.WithConn(ctx, func(conn *pgx.Conn) error {
+		rows, err := conn.Query(ctx, "SELECT extraction_note, count(*) FROM episodes WHERE extraction_note IS NOT NULL GROUP BY 1")
+		if err != nil {
+			return err
+		}
+		var note string
+		var n int
+		_, err = pgx.ForEachRow(rows, []any{&note, &n}, func() error { out[note] = n; return nil }) // any: destinos do pgx
+		return err
+	})
+	return out, err
+}
+
 type reviewCount struct {
 	Approved  int `json:"aprovadas"`
 	Rejected  int `json:"recusadas"`

@@ -151,7 +151,20 @@ const (
 	maxItems      = 12
 )
 
-var topicFormat = regexp.MustCompile(`^[a-z0-9]+(\.[a-z0-9-]+){0,4}$`)
+var topicFormat = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){0,4}$`)
+
+var (
+	topicSeparators = regexp.MustCompile(`[\s_/-]+`)
+	topicEdges      = regexp.MustCompile(`-*\.-*`)
+	withoutAccent   = strings.NewReplacer("á", "a", "à", "a", "â", "a", "ã", "a", "ä", "a", "é", "e", "ê", "e", "è", "e", "í", "i", "ó", "o", "ô", "o",
+		"õ", "o", "ö", "o", "ú", "u", "ü", "u", "ç", "c", "ñ", "n")
+)
+
+// cleanTopic acerta a escrita da chave. O modelo troca hífen por sublinhado ou deixa acento, e isso não é motivo para perder o fato.
+func cleanTopic(key string) string {
+	key = topicSeparators.ReplaceAllString(withoutAccent.Replace(strings.ToLower(strings.TrimSpace(key))), "-")
+	return strings.Trim(topicEdges.ReplaceAllString(key, "."), "-.")
+}
 
 // Verify confere cada item contra o episódio e contra os limites do banco. O que não se sustenta sai, com o motivo;
 // o resto da resposta continua valendo.
@@ -175,7 +188,7 @@ func (it Item) verify(e Episode) (Item, error) {
 	if it.Confidence < minConfidence || it.Confidence > 1 {
 		return Item{}, fmt.Errorf("confiança %.2f", it.Confidence)
 	}
-	it.TopicKey = strings.ToLower(strings.TrimSpace(it.TopicKey))
+	it.TopicKey = cleanTopic(it.TopicKey)
 	it.Title, it.Body = collapse(withoutNUL(it.Title)), strings.TrimSpace(withoutNUL(it.Body))
 	if !topicFormat.MatchString(it.TopicKey) {
 		return Item{}, fmt.Errorf("topic_key inválido: %q", it.TopicKey)

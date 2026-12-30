@@ -19,7 +19,7 @@ Como escolher "op" e "target_ref"
 - CONFIRM, SUPERSEDE e CONTRADICTS exigem o target_ref de um item que está em <fatos_ativos>. ADD exige target_ref null.
 
 Campos
-- topic_key: reutilize a chave de <topicos_existentes> sempre que o assunto for o mesmo. Só crie outra quando nenhuma servir. Formato area.assunto, minúsculas, sem acento.
+- topic_key: reutilize a chave de <topicos_existentes> sempre que o assunto for o mesmo. Só crie outra quando nenhuma servir. Formato area.assunto: minúsculas sem acento, números e hífen dentro de cada parte ("entrega.frete-gratis"). Nunca use sublinhado.
 - single_value: true quando só pode haver um valor vigente (uma regra, uma escolha). false para listas de lições ou capacidades.
 - scope: "module" se vale só no módulo atual; "project" se vale em todos.
 - title: até 12 palavras, com o valor concreto ("Multa a partir de R$ 100", não "Regra de multa alterada").
