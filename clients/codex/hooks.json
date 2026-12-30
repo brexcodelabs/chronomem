@@ -1,0 +1,17 @@
+{
+  "description": "ChronoMem",
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup|resume|clear|compact|fork", "hooks": [{ "type": "command", "command": "chronomem hook codex session-start", "timeout": 3 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "chronomem hook codex prompt", "timeout": 3 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "chronomem hook codex turn-end", "timeout": 10 }] }
+    ],
+    "PreCompact": [
+      { "hooks": [{ "type": "command", "command": "chronomem hook codex flush", "timeout": 5 }] }
+    ]
+  }
+}

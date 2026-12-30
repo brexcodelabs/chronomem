@@ -1,0 +1,5 @@
+/chronomem
+/dist/
+/deploy/secrets/
+.env*
+*.dump

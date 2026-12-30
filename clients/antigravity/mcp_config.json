@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "chronomem": {
+      "serverUrl": "https://mem.exemplo.com/mcp",
+      "headers": { "Authorization": "Bearer COLE_O_TOKEN_DESTA_MAQUINA" },
+      "timeoutSeconds": 15
+    }
+  }
+}

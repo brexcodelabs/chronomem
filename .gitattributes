@@ -1,0 +1,2 @@
+# O checksum das migrações depende dos bytes: nunca converter para CRLF.
+* text=auto eol=lf

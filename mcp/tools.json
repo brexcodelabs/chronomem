@@ -1,0 +1,638 @@
+[
+  {
+    "name": "mem_index",
+    "title": "Índice da memória do projeto",
+    "description": "Regras aprovadas, títulos da memória atual e alertas de conflito ou drift do projeto. Já é injetado no início da sessão; chame de novo só se o ctx foi perdido ou expirou.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ctx": {
+          "type": "string",
+          "pattern": "^cx_[a-z2-7]{16}$",
+          "description": "Identificador ctx recebido no início da sessão. Se não tiver, chame mem_index com cwd."
+        },
+        "cwd": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "Diretório absoluto atual. Use só quando não houver ctx."
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ctx": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "epoch": {
+          "type": "integer"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ref",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "BUSINESS_RULE",
+                  "ARCHITECTURE",
+                  "FEATURE",
+                  "BUGFIX_LESSON"
+                ]
+              },
+              "trust": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "observed"
+                ]
+              },
+              "needs_review": {
+                "type": "boolean"
+              },
+              "token_cost": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "ref",
+              "title",
+              "kind",
+              "trust",
+              "needs_review",
+              "token_cost"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "alerts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "pending_change",
+                  "drift",
+                  "contradiction"
+                ]
+              },
+              "topic": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "type",
+              "topic"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "omitted": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ctx",
+        "project",
+        "module",
+        "epoch",
+        "rules",
+        "items",
+        "alerts",
+        "omitted"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Índice da memória do projeto",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mem_search",
+    "title": "Buscar na memória",
+    "description": "Busca fatos vigentes por texto, identificador de código ou assunto. Devolve títulos e custo em tokens; use mem_get para o conteúdo.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ctx": {
+          "type": "string",
+          "pattern": "^cx_[a-z2-7]{16}$",
+          "description": "Identificador ctx recebido no início da sessão. Se não tiver, chame mem_index com cwd."
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "default": 8
+        }
+      },
+      "required": [
+        "ctx",
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "BUSINESS_RULE",
+                  "ARCHITECTURE",
+                  "FEATURE",
+                  "BUGFIX_LESSON"
+                ]
+              },
+              "trust": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "observed"
+                ]
+              },
+              "needs_review": {
+                "type": "boolean"
+              },
+              "token_cost": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "ref",
+              "title",
+              "kind",
+              "trust",
+              "needs_review",
+              "token_cost"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Buscar na memória",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mem_timeline",
+    "title": "Linha do tempo de um assunto",
+    "description": "Como um assunto evoluiu: cada valor, de quando até quando valeu e por quê. Informe ref ou topic. Use antes de afirmar que um comportamento é antigo, novo ou errado.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ctx": {
+          "type": "string",
+          "pattern": "^cx_[a-z2-7]{16}$",
+          "description": "Identificador ctx recebido no início da sessão. Se não tiver, chame mem_index com cwd."
+        },
+        "ref": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Item cujo assunto interessa."
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "known_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Opcional. Mostra o que o sistema acreditava nesta data."
+        }
+      },
+      "required": [
+        "ctx"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "valid_from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "valid_until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "superseded_by": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "ref",
+              "title",
+              "valid_from",
+              "valid_until",
+              "superseded_by",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "topic",
+        "entries"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Linha do tempo de um assunto",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mem_get",
+    "title": "Ler itens da memória",
+    "description": "Conteúdo completo dos itens pedidos, com origem, validade e arquivos ligados.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ctx": {
+          "type": "string",
+          "pattern": "^cx_[a-z2-7]{16}$",
+          "description": "Identificador ctx recebido no início da sessão. Se não tiver, chame mem_index com cwd."
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "ctx",
+        "refs"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "BUSINESS_RULE",
+                  "ARCHITECTURE",
+                  "FEATURE",
+                  "BUGFIX_LESSON"
+                ]
+              },
+              "trust": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "observed"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "valid_from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "valid_until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "needs_review": {
+                "type": "boolean"
+              },
+              "anchors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "symbol": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "moved",
+                        "changed",
+                        "missing"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "symbol",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "ref",
+              "kind",
+              "trust",
+              "title",
+              "body",
+              "valid_from",
+              "valid_until",
+              "needs_review",
+              "anchors"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "not_found": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "required": [
+        "items",
+        "not_found"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Ler itens da memória",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mem_evidence",
+    "title": "Ver a evidência de um item",
+    "description": "Trechos literais do pedido do usuário e do diff que originaram um item. Consulte antes de afirmar que uma regra da memória está errada ou que o código tem um bug contra ela.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ctx": {
+          "type": "string",
+          "pattern": "^cx_[a-z2-7]{16}$",
+          "description": "Identificador ctx recebido no início da sessão. Se não tiver, chame mem_index com cwd."
+        },
+        "ref": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "ctx",
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "occurred_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "agent": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "assistant_claim",
+                  "code_diff",
+                  "user_prompt",
+                  "human_review"
+                ]
+              },
+              "quote": {
+                "type": "string"
+              },
+              "diff_stat": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "occurred_at",
+              "agent",
+              "source",
+              "quote",
+              "diff_stat"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "ref",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Ver a evidência de um item",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mem_record_episode",
+    "title": "Registrar uma decisão",
+    "description": "Opcional: a captura já é automática pelos hooks. Use só para registrar uma decisão tomada em conversa que não gerou mudança em arquivo. Entra em revisão humana; não vira regra sozinha.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ctx": {
+          "type": "string",
+          "pattern": "^cx_[a-z2-7]{16}$",
+          "description": "Identificador ctx recebido no início da sessão. Se não tiver, chame mem_index com cwd."
+        },
+        "client_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "description": "Chave única desta decisão; repetir a chamada com a mesma chave não duplica."
+        },
+        "decision": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "user_quote": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 600,
+          "description": "Frase literal do usuário que tomou a decisão."
+        }
+      },
+      "required": [
+        "ctx",
+        "client_key",
+        "decision",
+        "user_quote"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "episode_id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "duplicate"
+          ]
+        }
+      },
+      "required": [
+        "episode_id",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Registrar uma decisão",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

@@ -1,0 +1,111 @@
+name: chronomem
+
+services:
+  db:
+    # PostgreSQL 18.7 + pgvector 1.0.0
+    image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chronomem
+      POSTGRES_USER: chronomem
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_INITDB_ARGS: --data-checksums --auth-host=scram-sha-256
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - work_mem=16MB
+      - -c
+      - max_connections=40
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - jit=off
+      - -c
+      - idle_in_transaction_session_timeout=30s
+      - -c
+      - log_min_duration_statement=250ms
+    # Índice HNSW paralelo usa /dev/shm; o padrão do Docker é 64 MB.
+    shm_size: 512mb
+    volumes:
+      # Na imagem 18 o volume fica um nível acima do que era na 17.
+      - pgdata:/var/lib/postgresql
+    secrets: [db_password]
+    networks: [internal]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U chronomem -d chronomem"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    stop_grace_period: 60s
+    mem_limit: 2g
+    security_opt: ["no-new-privileges:true"]
+    logging: &logs
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+
+  app:
+    image: ghcr.io/brexcodelabs/chronomem:${CHRONOMEM_VERSION:?defina a versão}
+    restart: unless-stopped
+    command: [serve]
+    environment:
+      CHRONOMEM_LISTEN: 0.0.0.0:8080
+      CHRONOMEM_PUBLIC_URL: ${CHRONOMEM_PUBLIC_URL:?defina a URL pública}
+      CHRONOMEM_DB_HOST: db
+      CHRONOMEM_DB_NAME: chronomem
+      CHRONOMEM_DB_USER: chronomem
+      CHRONOMEM_DB_PASSWORD_FILE: /run/secrets/db_password
+      CHRONOMEM_OPENROUTER_KEY_FILE: /run/secrets/openrouter_key
+      CHRONOMEM_REVIEW_KEY_FILE: /run/secrets/review_key
+      CHRONOMEM_LLM_DAILY_LIMIT_USD: "0.50"
+      GOMEMLIMIT: 400MiB
+    secrets: [db_password, openrouter_key, review_key]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal, egress]
+    healthcheck:
+      test: [CMD, /chronomem, healthcheck]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    mem_limit: 512m
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    command: [tunnel, --no-autoupdate, run]
+    environment:
+      TUNNEL_TOKEN_FILE: /run/secrets/tunnel_token
+    secrets: [tunnel_token]
+    depends_on:
+      app: { condition: service_healthy }
+    networks: [egress]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 128m
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+
+networks:
+  internal: { internal: true }
+  egress: {}
+
+volumes:
+  pgdata: {}
+
+secrets:
+  db_password: { file: ./secrets/db_password }
+  openrouter_key: { file: ./secrets/openrouter_key }
+  review_key: { file: ./secrets/review_key }
+  tunnel_token: { file: ./secrets/tunnel_token }
