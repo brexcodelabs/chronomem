@@ -1,0 +1,141 @@
+# Variante para o Dokploy: o Traefik do painel recebe o domínio, então não há túnel.
+# As senhas do banco nascem na VPS, na primeira subida, e ficam só nos volumes *-secret.
+# Os nomes têm prefixo porque a rede dokploy-network é compartilhada com outros projetos.
+
+services:
+  chronomem-secrets:
+    image: &pg pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    restart: "no"
+    user: "0:0"
+    entrypoint: [bash, -euc]
+    command:
+      - |
+        create() {
+          [ -s "$$1" ] && return
+          umask 077
+          od -An -N24 -tx1 /dev/urandom | tr -d ' \n' > "$$1.tmp"
+          chown "$$2" "$$1.tmp" && chmod "$$3" "$$1.tmp" && mv "$$1.tmp" "$$1"
+        }
+        create /owner/db_password 999:65532 0440
+        create /app/db_app_password 65532:65532 0400
+    volumes:
+      - owner-secret:/owner
+      - app-secret:/app
+    network_mode: none
+    security_opt: ["no-new-privileges:true"]
+
+  chronomem-db:
+    # PostgreSQL 18.7 + pgvector 1.0.0
+    image: *pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chronomem
+      POSTGRES_USER: chronomem
+      POSTGRES_PASSWORD_FILE: /run/owner/db_password
+      POSTGRES_INITDB_ARGS: --data-checksums --auth-host=scram-sha-256
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - work_mem=16MB
+      - -c
+      - max_connections=40
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - jit=off
+      - -c
+      - idle_in_transaction_session_timeout=30s
+      - -c
+      - log_min_duration_statement=250ms
+    # Índice HNSW paralelo usa /dev/shm; o padrão do Docker é 64 MB.
+    shm_size: 512mb
+    volumes:
+      # Na imagem 18 o volume fica um nível acima do que era na 17.
+      - pgdata:/var/lib/postgresql
+      - owner-secret:/run/owner:ro
+    depends_on:
+      chronomem-secrets: { condition: service_completed_successfully }
+    networks: [internal]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U chronomem -d chronomem"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    stop_grace_period: 60s
+    mem_limit: 2g
+    security_opt: ["no-new-privileges:true"]
+    logging: &logs
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+
+  # Roda a cada publicação, antes do servidor. Sem migração pendente, não muda nada.
+  chronomem-migrate:
+    image: &image chronomem:${CHRONOMEM_VERSION:?defina a versão}
+    build: &build
+      context: ..
+      args: { VERSION: "${CHRONOMEM_VERSION}" }
+    restart: "no"
+    command: [migrate]
+    environment:
+      CHRONOMEM_DB_HOST: chronomem-db
+      CHRONOMEM_DB_USER: chronomem
+      CHRONOMEM_DB_PASSWORD_FILE: /run/owner/db_password
+      CHRONOMEM_APP_PASSWORD_FILE: /run/app/db_app_password
+    volumes:
+      - owner-secret:/run/owner:ro
+      - app-secret:/run/app:ro
+    depends_on:
+      chronomem-db: { condition: service_healthy }
+    networks: [internal]
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+
+  chronomem-app:
+    image: *image
+    build: *build
+    restart: unless-stopped
+    command: [serve]
+    environment:
+      CHRONOMEM_LISTEN: 0.0.0.0:8080
+      CHRONOMEM_PUBLIC_URL: ${CHRONOMEM_PUBLIC_URL:?defina a URL pública}
+      CHRONOMEM_DB_HOST: chronomem-db
+      CHRONOMEM_DB_NAME: chronomem
+      # Papel sem DDL e sem escrita na memória, criado pelo migrate.
+      CHRONOMEM_DB_USER: chronomem_app
+      CHRONOMEM_DB_PASSWORD_FILE: /run/app/db_app_password
+      GOMEMLIMIT: 400MiB
+    volumes:
+      - app-secret:/run/app:ro
+    depends_on:
+      chronomem-migrate: { condition: service_completed_successfully }
+    networks: [internal, dokploy-network]
+    healthcheck:
+      test: [CMD, /chronomem, healthcheck]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    mem_limit: 512m
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+
+networks:
+  internal: { internal: true }
+  dokploy-network: { external: true }
+
+volumes:
+  pgdata: {}
+  owner-secret: {}
+  app-secret: {}
