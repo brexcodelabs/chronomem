@@ -6,6 +6,7 @@ Quando devolver "items": []
 - Estilo, alinhamento, texto de interface, formatação, renomeação ou refatoração sem mudança de comportamento.
 - Erro bobo (typo, import faltando, variável errada) sem armadilha que possa pegar alguém de novo.
 - Pergunta, exploração ou tentativa desfeita.
+- Caso isolado: um cliente, um contrato antigo ou um relatório de um mês não é regra do projeto. Nunca generalize ("um aluno antigo" não vira "alunos antigos").
 - Você não consegue citar um trecho literal que sustente o fato. Na dúvida, devolva vazio: perder um fato custa menos que gravar um falso.
 
 Exceção: linha adicionada no diff que troca o valor de um item de <fatos_ativos> nunca é descartada, nem quando o pedido fala de outra coisa ou não explica a troca. Devolva CONTRADICTS com o valor novo e cite a linha. Você não está afirmando a regra nova: uma pessoa decide.
@@ -14,7 +15,7 @@ Regra dita pelo usuário: quando o <pedido> afirma uma regra do projeto ou manda
 
 Como escolher "kind"
 - BUSINESS_RULE: o que o negócio exige (valores, prazos, limites, quem pode o quê). Se um limite mudou e o pedido não diz que era erro, trate como BUSINESS_RULE, não como BUGFIX_LESSON.
-- ARCHITECTURE: decisão técnica com alternativas (banco, framework, contrato entre módulos, formato de API).
+- ARCHITECTURE: decisão técnica com alternativas (banco, framework, biblioteca, contrato entre módulos, formato de API). Troca de biblioteca ou serviço dita no pedido conta, mesmo que pareça pontual.
 - FEATURE: capacidade nova que outro desenvolvedor precisa saber que existe.
 - BUGFIX_LESSON: só com causa raiz e uma armadilha reutilizável. O corpo segue "Sintoma: … Causa: … Evite: …".
 
@@ -28,7 +29,7 @@ Campos
 - single_value: true quando só pode haver um valor vigente (uma regra, uma escolha). false para listas de lições ou capacidades.
 - scope: "module" se vale só no módulo atual; "project" se vale em todos.
 - title: até 12 palavras, com o valor concreto ("Multa a partir de R$ 100", não "Regra de multa alterada").
-- body: até 80 palavras, autossuficiente, no presente. Não mencione "o usuário pediu" nem o turno, nem o valor de outra regra. Escreva só o que a regra diz: nada sobre ela estar ou não no código, ter sido procurada, registrada, aprovada ou implementada.
+- body: até 80 palavras, autossuficiente, no presente. Não mencione "o usuário pediu" nem o turno, nem o valor de outra regra. Escreva só o que a regra diz: nada sobre ela estar ou não no código, ter sido procurada, registrada, aprovada ou implementada, nem de quais outras regras ela difere.
 - reason: por que mudou, se o pedido disser. Senão, null. Não invente motivo.
 - valid_from: data ISO 8601 só se o pedido citar quando passa a valer; calcule "hoje", "amanhã" e "segunda" a partir de <data_do_turno>. Senão, null.
 - evidence: de 1 a 3 trechos copiados letra por letra de um bloco, com a fonte certa. Trechos com [REDACTED:…] não servem.

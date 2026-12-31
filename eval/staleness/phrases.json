@@ -250,6 +250,28 @@
   }
  },
  {
+  "id": "troca-09",
+  "request": "vamos trocar o Joi pelo Yup na validação da API",
+  "holds": true,
+  "value": "yup",
+  "fact": {
+   "topic": "api.validacao",
+   "title": "Validação da API usa Joi",
+   "body": "A validação da API usa a biblioteca Joi."
+  }
+ },
+ {
+  "id": "troca-10",
+  "request": "vamos mover as imagens dos produtos para o Google Cloud Storage",
+  "holds": true,
+  "value": "google",
+  "fact": {
+   "topic": "produtos.imagens",
+   "title": "Imagens dos produtos ficam no S3",
+   "body": "As imagens dos produtos ficam no S3."
+  }
+ },
+ {
   "id": "espera-01",
   "request": "qual é a multa por atraso?",
   "holds": false,
@@ -288,6 +310,18 @@
  {
   "id": "espera-07",
   "request": "roda os testes e me diz se passou",
+  "holds": false,
+  "value": ""
+ },
+ {
+  "id": "espera-08",
+  "request": "tem um aluno antigo com contrato de 10 vezes, não mexe no contrato dele",
+  "holds": false,
+  "value": ""
+ },
+ {
+  "id": "espera-09",
+  "request": "coloca no relatório de janeiro o vale-refeição de 25 reais que valia na época",
   "holds": false,
   "value": ""
  }
