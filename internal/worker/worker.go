@@ -34,15 +34,20 @@ const (
 
 var retryWaits = []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour}
 
-// Model é o provedor. O OpenRouter é o único que implementa as duas partes em produção.
-type Model interface {
-	ZDREndpoints(ctx context.Context) ([]llm.Endpoint, error)
+type Completer interface {
 	CompleteJSON(ctx context.Context, r llm.Request) (llm.Completion, error)
+}
+
+// Model é um provedor que publica quais endpoints não retêm dados, como o OpenRouter.
+type Model interface {
+	Completer
+	ZDREndpoints(ctx context.Context) ([]llm.Endpoint, error)
 }
 
 type Worker struct {
 	store  *store.Store
-	model  Model
+	model  Completer
+	zdr    Model // nil na API do Claude, que não publica a retenção: usá-la é escolha de quem configura a chave
 	models []string
 	log    *slog.Logger
 	budget float64
@@ -55,7 +60,12 @@ type Worker struct {
 }
 
 func New(st *store.Store, model Model, log *slog.Logger) *Worker {
-	return &Worker{store: st, model: model, models: extractor.Models, log: log, budget: DailyBudget}
+	return &Worker{store: st, model: model, zdr: model, models: extractor.Models, log: log, budget: DailyBudget}
+}
+
+// NewClaude usa a API do Claude direto, sem a conferência de retenção que New faz.
+func NewClaude(st *store.Store, model Completer, log *slog.Logger) *Worker {
+	return &Worker{store: st, model: model, models: []string{llm.ClaudeModel}, log: log, budget: DailyBudget}
 }
 
 // Paused devolve o motivo da parada, ou vazio. O painel mostra esse texto.
@@ -141,10 +151,10 @@ func (w *Worker) pause(ctx context.Context, cause error) {
 	}
 }
 
-// ready barra qualquer envio antes de confirmar que todo modelo tem endpoint sem retenção, e segura o gasto do dia.
+// ready barra qualquer envio pelo OpenRouter antes de confirmar que todo modelo tem endpoint sem retenção, e segura o gasto do dia.
 func (w *Worker) ready(ctx context.Context) error {
-	if time.Since(w.privacyChecked) >= privacyTTL {
-		endpoints, err := w.model.ZDREndpoints(ctx)
+	if w.zdr != nil && time.Since(w.privacyChecked) >= privacyTTL {
+		endpoints, err := w.zdr.ZDREndpoints(ctx)
 		if err != nil {
 			return fmt.Errorf("conferir privacidade dos modelos: %w", err)
 		}
@@ -228,6 +238,13 @@ func (w *Worker) postpone(ctx context.Context, job *store.Job, cause error) erro
 	status := 0
 	if errors.As(cause, &api) {
 		status = api.Status
+		switch {
+		case api.SpendLimit():
+			status = http.StatusPaymentRequired
+		case w.zdr == nil && status == http.StatusBadRequest:
+			// A API do Claude também responde 400 no limite de gasto da conta, sem um código que separe os dois casos.
+			status = http.StatusForbidden
+		}
 	}
 	switch status {
 	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusNotFound:

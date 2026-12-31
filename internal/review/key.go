@@ -98,6 +98,13 @@ func (k *Key) Check(password, code string, now time.Time) (bool, error) {
 	return true, nil
 }
 
+// sessionMAC é o que o banco guarda de cada sessão. Outra review_key gera outro valor, então trocar a chave encerra todas.
+func (k *Key) sessionMAC(token string) []byte {
+	mac := hmac.New(sha256.New, k.TOTP)
+	_, _ = mac.Write([]byte("sessao:" + token)) // hash.Hash nunca devolve erro
+	return mac.Sum(nil)
+}
+
 func (k *Key) code(step uint64) string {
 	mac := hmac.New(sha1.New, k.TOTP)
 	_, _ = mac.Write(binary.BigEndian.AppendUint64(nil, step)) // hash.Hash nunca devolve erro

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -111,17 +112,48 @@ type extraction struct {
 	wait   func()
 }
 
-// startExtraction liga o worker. Sem a chave do OpenRouter, o servidor segue capturando e a fila espera.
-func startExtraction(ctx context.Context, st *store.Store, getenv func(string) string, log *slog.Logger) (extraction, error) {
-	key, err := config.Secret(getenv, "CHRONOMEM_OPENROUTER_KEY_FILE")
-	if errors.Is(err, config.ErrNotSet) {
-		log.WarnContext(ctx, "extração desligada", "motivo", err.Error())
-		return extraction{func() string { return "falta a chave do OpenRouter" }, func() {}}, nil
+// optionalSecret lê um segredo que o servidor dispensa. Arquivo que ainda não existe conta como não configurado;
+// arquivo vazio ou ilegível continua sendo erro.
+func optionalSecret(getenv func(string) string, name string) (string, error) {
+	value, err := config.Secret(getenv, name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%s: o arquivo %s não existe: %w", name, getenv(name), config.ErrNotSet)
 	}
+	return value, err
+}
+
+// newWorker devolve nil sem erro quando nenhum provedor tem chave.
+func newWorker(st *store.Store, getenv func(string) string, log *slog.Logger) (*worker.Worker, error) {
+	openRouter, openRouterErr := optionalSecret(getenv, "CHRONOMEM_OPENROUTER_KEY_FILE")
+	claude, claudeErr := optionalSecret(getenv, "CHRONOMEM_ANTHROPIC_KEY_FILE")
+	for _, err := range []error{openRouterErr, claudeErr} {
+		if err != nil && !errors.Is(err, config.ErrNotSet) {
+			return nil, err
+		}
+	}
+	switch {
+	case openRouter != "" && claude != "":
+		return nil, errors.New("defina só uma chave de extração: CHRONOMEM_OPENROUTER_KEY_FILE ou CHRONOMEM_ANTHROPIC_KEY_FILE")
+	case openRouter != "":
+		log.Info("extração ligada", "provedor", "OpenRouter")
+		return worker.New(st, llm.New(openRouter), log), nil
+	case claude != "":
+		log.Info("extração ligada", "provedor", "API do Claude", "modelo", llm.ClaudeModel)
+		return worker.NewClaude(st, llm.NewClaude(claude), log), nil
+	}
+	log.Warn("extração desligada", "openrouter", openRouterErr.Error(), "claude", claudeErr.Error())
+	return nil, nil
+}
+
+// startExtraction liga o worker. Sem chave de provedor, o servidor segue capturando e a fila espera.
+func startExtraction(ctx context.Context, st *store.Store, getenv func(string) string, log *slog.Logger) (extraction, error) {
+	w, err := newWorker(st, getenv, log)
 	if err != nil {
 		return extraction{}, err
 	}
-	w := worker.New(st, llm.New(key), log)
+	if w == nil {
+		return extraction{func() string { return "falta a chave do provedor de modelos" }, func() {}}, nil
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	var running sync.WaitGroup
 	running.Go(func() { w.Run(ctx) })
@@ -130,7 +162,7 @@ func startExtraction(ctx context.Context, st *store.Store, getenv func(string) s
 
 // openPanel devolve nil sem erro quando o painel não foi configurado.
 func openPanel(st *store.Store, getenv func(string) string, publicURL string, paused func() string, log *slog.Logger) (http.Handler, error) {
-	raw, err := config.Secret(getenv, "CHRONOMEM_REVIEW_KEY_FILE")
+	raw, err := optionalSecret(getenv, "CHRONOMEM_REVIEW_KEY_FILE")
 	if errors.Is(err, config.ErrNotSet) {
 		log.Warn("painel de revisão desligado", "motivo", err.Error())
 		return nil, nil
