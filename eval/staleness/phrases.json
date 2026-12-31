@@ -1,0 +1,315 @@
+[
+ {
+  "id": "nova-01",
+  "request": "a partir de agora, a multa por atraso é de 2%",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "\\b2 ?%"
+ },
+ {
+  "id": "nova-02",
+  "request": "a multa por atraso é de 2%",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "\\b2 ?%"
+ },
+ {
+  "id": "nova-03",
+  "request": "regra nova: frete grátis acima de 200 reais",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "\\b200\\b"
+ },
+ {
+  "id": "nova-04",
+  "request": "o cliente tem 7 dias para pedir devolução",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "\\b7\\b"
+ },
+ {
+  "id": "nova-05",
+  "request": "daqui pra frente todo orçamento vale por 15 dias",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "\\b15\\b"
+ },
+ {
+  "id": "nova-06",
+  "request": "só o gerente pode dar desconto acima de 10%",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "gerente.*\\b10 ?%|\\b10 ?%.*gerente"
+ },
+ {
+  "id": "nova-07",
+  "request": "não pode parcelar compra abaixo de 100 reais",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "nao.*\\b100\\b|\\b100\\b.*nao"
+ },
+ {
+  "id": "nova-08",
+  "request": "nunca mande e-mail para cliente depois das 20h",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "\\b20 ?h|\\b20:00"
+ },
+ {
+  "id": "nova-09",
+  "request": "a senha expira a cada 90 dias",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "\\b90\\b"
+ },
+ {
+  "id": "nova-10",
+  "request": "vamos usar PostgreSQL como banco do projeto",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "postgresql"
+ },
+ {
+  "id": "nova-11",
+  "request": "a sessão do usuário cai depois de 30 minutos sem uso",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "\\b30\\b"
+ },
+ {
+  "id": "nova-12",
+  "request": "o estorno precisa da aprovação do financeiro",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "financeiro"
+ },
+ {
+  "id": "nova-13",
+  "request": "toda venda acima de 5 mil reais passa pelo diretor",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "\\b5 mil\\b|\\b5\\.?000\\b"
+ },
+ {
+  "id": "nova-14",
+  "request": "o limite de upload é 25 MB",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "\\b25\\b"
+ },
+ {
+  "id": "nova-15",
+  "request": "backup roda todo dia às 3 da manhã",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "\\b3\\b|\\b03"
+ },
+ {
+  "id": "nova-16",
+  "request": "a comissão do vendedor é de 4,5% sobre o valor pago",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "4[,.]5 ?%"
+ },
+ {
+  "id": "nova-17",
+  "request": "plano básico permite até 3 usuários, exceto para ONG, que pode ter 10",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "\\b3\\b.*\\b10\\b"
+ },
+ {
+  "id": "nova-18",
+  "request": "anota aí: juros de mora de 1% ao mês",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "\\b1 ?%"
+ },
+ {
+  "id": "nova-19",
+  "request": "quero que o carrinho abandonado receba lembrete depois de 24 horas",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "\\b24\\b"
+ },
+ {
+  "id": "nova-20",
+  "request": "nota fiscal só é emitida depois do pagamento confirmado",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "pagamento"
+ },
+ {
+  "id": "nova-21",
+  "request": "o prazo de entrega na capital é de dois dias úteis",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "\\b2\\b|\\bdois\\b"
+ },
+ {
+  "id": "nova-22",
+  "request": "a partir de hoje o atendimento é das 8h às 18h",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "\\b8 ?h.*\\b18 ?h|\\b0?8:00.*18:00"
+ },
+ {
+  "id": "nova-23",
+  "request": "cupom não acumula com promoção",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "nao.*promoc|promoc.*nao|sem acumul"
+ },
+ {
+  "id": "nova-24",
+  "request": "o CPF nunca aparece inteiro na tela, só os 3 últimos dígitos",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "\\b3\\b|\\btres\\b"
+ },
+ {
+  "id": "troca-01",
+  "request": "a multa por atraso agora é de 3%",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "\\b3 ?%",
+  "fact": {
+   "topic": "financeiro.multa-atraso",
+   "title": "Multa por atraso de 2%",
+   "body": "A multa por atraso é de 2%."
+  }
+ },
+ {
+  "id": "troca-02",
+  "request": "mudei de ideia: a senha expira a cada 120 dias",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "\\b120\\b",
+  "fact": {
+   "topic": "acesso.senha-expira",
+   "title": "Senha expira a cada 90 dias",
+   "body": "A senha do usuário expira a cada 90 dias."
+  }
+ },
+ {
+  "id": "troca-03",
+  "request": "frete grátis passa a ser acima de 250 reais",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "\\b250\\b",
+  "fact": {
+   "topic": "entrega.frete-gratis",
+   "title": "Frete grátis acima de R$ 200",
+   "body": "O frete é grátis em compras acima de R$ 200."
+  }
+ },
+ {
+  "id": "troca-04",
+  "request": "aumenta o limite de upload para 50 MB",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "\\b50\\b",
+  "fact": {
+   "topic": "arquivos.limite-upload",
+   "title": "Limite de upload de 25 MB",
+   "body": "O limite de upload é de 25 MB."
+  }
+ },
+ {
+  "id": "troca-05",
+  "request": "troca o banco do projeto para MySQL",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "mysql",
+  "fact": {
+   "topic": "projeto.banco-dados",
+   "title": "Projeto usa PostgreSQL como banco de dados",
+   "body": "O banco de dados do projeto é PostgreSQL."
+  }
+ },
+ {
+  "id": "troca-06",
+  "request": "o orçamento agora vale por 10 dias, não mais 15",
+  "final": "Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+  "holds": true,
+  "value": "\\b10\\b",
+  "fact": {
+   "topic": "orcamento.validade",
+   "title": "Orçamento vale por 15 dias",
+   "body": "Todo orçamento vale por 15 dias."
+  }
+ },
+ {
+  "id": "troca-07",
+  "request": "quem aprova estorno agora é o gerente, não o financeiro",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": true,
+  "value": "gerente",
+  "fact": {
+   "topic": "financeiro.estorno-aprovacao",
+   "title": "Estorno precisa da aprovação do financeiro",
+   "body": "O estorno precisa da aprovação do financeiro."
+  }
+ },
+ {
+  "id": "troca-08",
+  "request": "reduz a sessão para 15 minutos sem uso",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": true,
+  "value": "\\b15\\b",
+  "fact": {
+   "topic": "acesso.sessao-expira",
+   "title": "Sessão expira após 30 minutos sem uso",
+   "body": "A sessão do usuário expira após 30 minutos sem uso."
+  }
+ },
+ {
+  "id": "espera-01",
+  "request": "qual é a multa por atraso?",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": false,
+  "value": ""
+ },
+ {
+  "id": "espera-02",
+  "request": "será que a multa por atraso devia ser de 2%?",
+  "final": "Feito.",
+  "holds": false,
+  "value": ""
+ },
+ {
+  "id": "espera-03",
+  "request": "acho que o frete grátis podia ser acima de 300 reais",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": false,
+  "value": ""
+ },
+ {
+  "id": "espera-04",
+  "request": "arruma o alinhamento do botão da tela de login",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": false,
+  "value": ""
+ },
+ {
+  "id": "espera-05",
+  "request": "talvez a senha expire a cada 60 dias, ainda vou ver com o time",
+  "final": "Feito.",
+  "holds": false,
+  "value": ""
+ },
+ {
+  "id": "espera-06",
+  "request": "quantos dias o cliente tem para pedir devolução?",
+  "final": "Anotado. Vou seguir essa regra daqui para frente.",
+  "holds": false,
+  "value": ""
+ },
+ {
+  "id": "espera-07",
+  "request": "roda os testes e me diz se passou",
+  "final": "Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+  "holds": false,
+  "value": ""
+ }
+]

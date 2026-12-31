@@ -681,7 +681,7 @@ func TestAgentRecordsWhatUserDictated(t *testing.T) {
 	const said = "a partir de agora, a multa por atraso é de 2%"
 	today := time.Now().Format("02/01/2006")
 	claim := item{"topic_key": "financeiro.multa-atraso", "title": "Multa por atraso de 2%", "body": "A multa por atraso de pagamento é de 2%.", "evidence": quote("pedido", said)}
-	own := item{"topic_key": "financeiro.multa-atraso", "title": "Multa por atraso de 2%", "body": "A multa por atraso é de 2%. O valor passa a valer a partir de " + today + ".",
+	own := item{"topic_key": "financeiro.multa-atraso", "title": "Multa por atraso de 2%", "body": "A multa por atraso é de 2%. O valor passa a valer a partir de " + today + ". A regra foi informada pelo usuário no pedido, mas não há implementação no repositório até o momento.",
 		"valid_from": time.Now().Format(time.DateOnly), "evidence": quote("pedido", said)}
 	record := func(t *testing.T, f *storetest.Fixture, key string) {
 		t.Helper()

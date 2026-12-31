@@ -197,16 +197,13 @@ func withoutGone(title, body, old string) string {
 		}
 	}
 	var out []string
-	from := 0
-	for _, end := range append(sentenceEnd.FindAllStringIndex(body, -1), []int{len(body), len(body)}) {
-		sentence := body[from:end[1]]
-		from = end[1]
+	for _, sentence := range sentences(body) {
 		if !shares(stems(sentence), fresh) {
 			sentence = noLonger.ReplaceAllString(sentence, " ")
 		}
 		out = append(out, sentence)
 	}
-	return strings.Join(out, "")
+	return strings.Join(out, " ")
 }
 
 var (
@@ -351,6 +348,13 @@ var unitFactors = map[string][]float64{"%": {0.01}, "por cento": {0.01}, "mil": 
 
 func withUnits(text string) map[string]bool {
 	out := numberSet(text)
+	maps.Copy(out, unitValues(text))
+	return out
+}
+
+// unitValues devolve o que cada número com unidade vale nas outras formas em que o código o guarda.
+func unitValues(text string) map[string]bool {
+	out := map[string]bool{}
 	for _, m := range withUnit.FindAllStringSubmatch(strings.ToLower(text), -1) {
 		value, err := strconv.ParseFloat(plainNumber(m[1]), 64)
 		if err != nil {

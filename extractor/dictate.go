@@ -1,0 +1,109 @@
+package extractor
+
+import (
+	"maps"
+	"strings"
+)
+
+// Dictate devolve o item que pode valer na hora. A decisão não depende do que o modelo escreve em volta da regra: frase do corpo que
+// não se sustenta no pedido sai e, se o que sobra perde ou inverte alguma coisa, a regra fica com as palavras do usuário. O título do
+// modelo ainda precisa trazer o valor e o assunto que o usuário disse.
+func (it Item) Dictate(e Episode) (Item, bool) {
+	if it.Dictated(e) {
+		return it, true
+	}
+	said := strings.TrimSpace(it.context(e.UserRequest))
+	if said == "" {
+		return it, false
+	}
+	var body []string
+	for _, sentence := range sentences(it.Body) {
+		if only := it.with(it.Title, sentence); only.Dictated(e) {
+			body = append(body, sentence)
+		}
+	}
+	if plain := it.with(it.Title, strings.Join(body, " ")); len(body) > 0 && plain.Dictated(e) && !plain.loses(e) {
+		return plain, true
+	}
+	// Com o corpo copiado do pedido, um título que perdeu o "não" passaria despercebido: ele é conferido sozinho.
+	if plain := it.with(it.Title, said); sameLimits(said, it.Title, "", "") && plain.Dictated(e) && !plain.loses(e) {
+		return plain, true
+	}
+	quoted := it.with(said, said)
+	if len([]rune(said)) <= maxTitle && it.titleHeard(e) && quoted.Dictated(e) && !quoted.loses(e) {
+		return quoted, true
+	}
+	return it, false
+}
+
+// Order é Ordered sem depender do corpo: o título já foi conferido com o código e com o pedido.
+func (it Item) Order(e Episode) (Item, bool) {
+	if ordered, ok := it.Ordered(e); ok {
+		return ordered, true
+	}
+	if plain, ok := it.with(it.Title, it.Title+".").Ordered(e); ok && !plain.loses(e) {
+		return plain, true
+	}
+	return it, false
+}
+
+func (it Item) with(title, body string) Item {
+	it.Title, it.Body = title, body
+	return it
+}
+
+func sentences(text string) []string {
+	var out []string
+	from := 0
+	for _, end := range append(sentenceEnd.FindAllStringIndex(text, -1), []int{len(text), len(text)}) {
+		if s := strings.TrimSpace(text[from:end[1]]); s != "" {
+			out = append(out, s)
+		}
+		from = end[1]
+	}
+	return out
+}
+
+// titleHeard diz se o título do modelo só tem números ditos ou já gravados e se o usuário falou do assunto dele.
+func (it Item) titleHeard(e Episode) bool {
+	it = it.withoutStart(e.OccurredAt)
+	said, known := it.said(), map[string]bool{}
+	if at := it.target(e); at >= 0 {
+		known = withUnits(e.ActiveFacts[at].Title + " " + e.ActiveFacts[at].Body)
+		maps.Copy(known, stems(e.ActiveFacts[at].Title+" "+e.ActiveFacts[at].Body))
+	}
+	numbersSaid, words := spokenNumbers(said), stems(said)
+	maps.Copy(words, numbersSaid)
+	for n := range numberSet(it.Title) {
+		if !numbersSaid[n] && !known[n] {
+			return false
+		}
+	}
+	fresh, heard := news(stems(it.Title), known, words)
+	return heard > 0 && heard*2 >= fresh
+}
+
+// loses diz se o texto encurtado apagaria parte da regra que ele troca. "Bronze 1000, prata 5000, ouro 20000" não pode virar só a
+// frase do ouro, e uma exceção gravada não some porque o pedido não falou nela.
+func (it Item) loses(e Episode) bool {
+	at := it.target(e)
+	if at < 0 {
+		return false
+	}
+	old, text := e.ActiveFacts[at].Title+" "+e.ActiveFacts[at].Body, it.Title+" "+it.Body
+	kept, derived, lost := withUnits(text), unitValues(old), 0
+	for n := range numberSet(old) {
+		if !kept[n] && !derived[n] {
+			lost++
+		}
+	}
+	if lost > 1 {
+		return true
+	}
+	for _, l := range limits {
+		if l.said.MatchString(plainText(old)) && !l.meant.MatchString(plainText(text)) {
+			return true
+		}
+	}
+	return false
+}

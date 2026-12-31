@@ -158,9 +158,11 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 			return err
 		}
 	}
-	dictated := !j.Unproven && item.Dictated(j.Episode)
-	if !dictated && !j.Unproven {
-		item, dictated = item.Ordered(j.Episode)
+	dictated := false
+	if !j.Unproven {
+		if item, dictated = item.Dictate(j.Episode); !dictated {
+			item, dictated = item.Order(j.Episode)
+		}
 	}
 	origin := j.origin(item.Evidence)
 	if dictated && item.Op == "CONTRADICTS" {

@@ -105,10 +105,8 @@ func (it Item) quoteRequest(e Episode) []Evidence {
 		return nil
 	}
 	for line := range strings.Lines(e.UserRequest) {
-		from := 0
-		for _, end := range append(sentenceEnd.FindAllStringIndex(line, -1), []int{len(line), len(line)}) {
-			ev := Evidence{Source: SourceRequest, Quote: strings.TrimSpace(line[from:end[1]])}
-			from = end[1]
+		for _, sentence := range sentences(line) {
+			ev := Evidence{Source: SourceRequest, Quote: sentence}
 			if len([]rune(ev.Quote)) <= maxQuote && changeWords.MatchString(plainText(ev.Quote)) && !missing(fresh, spokenNumbers(ev.Quote)) && e.supports(ev) == nil {
 				return []Evidence{ev}
 			}

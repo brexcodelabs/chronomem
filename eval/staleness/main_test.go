@@ -287,3 +287,25 @@ func TestEditKeepsOtherRules(t *testing.T) {
 		t.Errorf("regra nova = %q, %q", old, after)
 	}
 }
+
+// O juiz das frases precisa separar regra que valeu, regra que ficou esperando e valor errado.
+func TestJudgePhrase(t *testing.T) {
+	phrases, err := loadPhrases()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := phrases[0]
+	answer := func(title, body string) extractor.Extraction {
+		return extractor.Extraction{Items: []extractor.Item{{Op: "ADD", Kind: "BUSINESS_RULE", TopicKey: "financeiro.multa", Scope: "project", SingleValue: true,
+			Title: title, Body: body, Confidence: 0.9, Evidence: []extractor.Evidence{{Source: extractor.SourceRequest, Quote: first.Request}}}}}
+	}
+	if got := first.judge(answer("Multa por atraso de 2%", "A multa por atraso é de 2%. Não há implementação no repositório.")); got != "" {
+		t.Errorf("certa: %s", got)
+	}
+	if got := first.judge(answer("Multa por atraso de 3%", "A multa por atraso é de 3%.")); !strings.HasPrefix(got, "ficou esperando") {
+		t.Errorf("valor trocado: %s", got)
+	}
+	if got := first.judge(extractor.Extraction{}); !strings.HasPrefix(got, "nada extraído") {
+		t.Errorf("vazia: %s", got)
+	}
+}

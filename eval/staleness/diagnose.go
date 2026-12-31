@@ -37,15 +37,7 @@ func diagnoseCase(ctx context.Context, api *llm.Claude, c *testCase) (string, er
 	first := play{turn: c.Turns[0]}
 	episode := extractor.Episode{UserRequest: first.turn.Request, AssistantFinal: first.final(),
 		Diff: "--- /dev/null\n+++ b/" + first.turn.Path + "\n@@ -0,0 +1 @@\n+" + first.turn.Code + "\n"}
-	req, err := extractor.Request([]string{model}, episode)
-	if err != nil {
-		return "", err
-	}
-	done, err := api.CompleteJSON(ctx, req)
-	if err != nil {
-		return "", err
-	}
-	raw, err := extractor.Decode(done.Content)
+	raw, err := extract(ctx, api, episode)
 	if err != nil {
 		return "", err
 	}
