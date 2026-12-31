@@ -269,3 +269,15 @@ func (f fakeModel) answer(raw []byte, req fakeRequest) (kind, stop, content stri
 	}
 	return kind, "end_turn", f.text(got)
 }
+
+func TestEditKeepsOtherRules(t *testing.T) {
+	first := turn{Path: "src/camera.ts", Code: "const PEDIDO_MINIMO = 10"}
+	second := turn{Path: "src/camera.ts", Code: "const PEDIDO_MINIMO = 12"}
+	old, after := play{turn: second, past: []turn{first}}.edit("const REPOSICAO = 18\n" + first.Code + "\n")
+	if old != first.Code || after != "const REPOSICAO = 18\n"+second.Code+"\n" {
+		t.Errorf("troca = %q, %q", old, after)
+	}
+	if old, after = (play{turn: first}).edit("const REPOSICAO = 18\n"); old != "" || after != "const REPOSICAO = 18\n"+first.Code+"\n" {
+		t.Errorf("regra nova = %q, %q", old, after)
+	}
+}

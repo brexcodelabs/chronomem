@@ -10,17 +10,27 @@ func TestDictated(t *testing.T) {
 		confidence                         float64
 		want                               bool
 	}{
-		"regra nova":                {"ADD", "Orçamento vale por 15 dias", "O orçamento vale por 15 dias.", "orçamento vale por 15 dias", SourceRequest, "", 0.9, true},
-		"troca ditada":              {"SUPERSEDE", "Limite diário do ouro de R$ 35.000", "Bronze 1000, prata 5000, ouro 35000.", "cliente ouro agora transfere até 35000 por dia", SourceRequest, "Limite diário do ouro de R$ 20.000 bronze 1000, prata 5000, ouro 20000", 0.95, true},
-		"troca sem número":          {"SUPERSEDE", "Auditoria grava no ClickHouse", "A auditoria grava no ClickHouse.", "a auditoria vai para o ClickHouse, que custa menos", SourceRequest, "Auditoria grava no Cassandra", 0.9, true},
-		"número só no código":       {"SUPERSEDE", "Orçamento vale por 20 dias", "Vale por 20 dias.", "corrige o alinhamento do pdf do orçamento", SourceRequest, "Orçamento vale por 15 dias", 0.9, false},
-		"citação do valor antigo":   {"SUPERSEDE", "Curso parcelado em até 18 vezes", "Até 18 vezes.", "tem um aluno antigo com contrato de 10 vezes", SourceRequest, "Curso parcelado em até 10 vezes", 0.9, false},
-		"número inventado no corpo": {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias, com multa de 2%.", "orçamento vale por 15 dias", SourceRequest, "", 0.9, false},
-		"prova só no diff":          {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias.", "orçamento vale por 15 dias", SourceDiff, "", 0.9, false},
-		"pergunta":                  {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias.", "o orçamento vale por 15 dias?", SourceRequest, "", 0.9, false},
-		"modelo em dúvida":          {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias.", "orçamento vale por 15 dias", SourceRequest, "", 0.8, false},
-		"contradição":               {"CONTRADICTS", "Orçamento vale por 20 dias", "Vale por 20 dias.", "orçamento de 20 dias", SourceRequest, "Orçamento vale por 15 dias", 0.9, false},
-		"assunto sem relação":       {"ADD", "Senha expira em 15 dias", "A senha expira em 15 dias.", "arruma o botão da tela 15", SourceRequest, "", 0.9, false},
+		"regra nova":                   {"ADD", "Orçamento vale por 15 dias", "O orçamento vale por 15 dias.", "orçamento vale por 15 dias", SourceRequest, "", 0.9, true},
+		"troca ditada":                 {"SUPERSEDE", "Limite diário do ouro de R$ 35.000", "Bronze 1000, prata 5000, ouro 35000.", "cliente ouro agora transfere até 35000 por dia", SourceRequest, "Limite diário do ouro de R$ 20.000 bronze 1000, prata 5000, ouro 20000", 0.95, true},
+		"troca sem número":             {"SUPERSEDE", "Auditoria grava no ClickHouse", "A auditoria grava no ClickHouse.", "a auditoria vai para o ClickHouse, que custa menos", SourceRequest, "Auditoria grava no Cassandra", 0.9, true},
+		"número só no código":          {"SUPERSEDE", "Orçamento vale por 20 dias", "Vale por 20 dias.", "corrige o alinhamento do pdf do orçamento", SourceRequest, "Orçamento vale por 15 dias", 0.9, false},
+		"citação do valor antigo":      {"SUPERSEDE", "Curso parcelado em até 18 vezes", "Até 18 vezes.", "tem um aluno antigo com contrato de 10 vezes", SourceRequest, "Curso parcelado em até 10 vezes", 0.9, false},
+		"número inventado no corpo":    {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias, com multa de 2%.", "orçamento vale por 15 dias", SourceRequest, "", 0.9, false},
+		"prova só no diff":             {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias.", "orçamento vale por 15 dias", SourceDiff, "", 0.9, false},
+		"pergunta":                     {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias.", "o orçamento vale por 15 dias?", SourceRequest, "", 0.9, false},
+		"troca chamada de contradição": {"CONTRADICTS", "Pedidos até as 16h saem no mesmo dia", "Pedidos até as 16h saem no mesmo dia.", "o corte para sair no mesmo dia passou para as 16h", SourceRequest, "Pedidos até as 14h saem no mesmo dia", 0.9, true},
+		"só um dos valores":            {"CONTRADICTS", "Comissão por loja: Curitiba 9%", "São Paulo 4%, Curitiba 9% e Recife 7%.", "a loja de Curitiba passa a receber 9% de comissão", SourceRequest, "Comissão por loja: São Paulo 4%, Curitiba 6%, Recife 7%", 0.8, true},
+		"título igual":                 {"SUPERSEDE", "Limite diário por nível de conta", "Bronze R$ 1.000, prata R$ 5.000, ouro R$ 35.000.", "cliente ouro agora transfere até 35000 por dia", SourceRequest, "Limite diário por nível de conta: bronze R$ 1.000, prata R$ 5.000, ouro R$ 20.000", 0.9, true},
+		"outra regra no mesmo arquivo": {"SUPERSEDE", "Reposição de câmera abaixo de 18 unidades", "Repõe abaixo de 18 unidades.", "o estoque de câmera agora dispara reposição abaixo de 18 unidades", SourceRequest, "Pedido mínimo de câmera de 10 unidades", 0.9, false},
+		"valor antigo citado":          {"CONTRADICTS", "Alerta acima de 8 graus", "Alerta acima de 8 graus.", "o relatório de 2025 mostra o alerta acima de 8 graus", SourceRequest, "Alerta acima de 5 graus", 0.9, false},
+		"palpite":                      {"SUPERSEDE", "Alerta acima de 8 graus", "Alerta acima de 8 graus.", "acho que o alerta agora é acima de 8 graus", SourceRequest, "Alerta acima de 5 graus", 0.9, false},
+		"modelo em dúvida":             {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias.", "orçamento vale por 15 dias", SourceRequest, "", 0.6, false},
+		"contradição":                  {"CONTRADICTS", "Orçamento vale por 20 dias", "Vale por 20 dias.", "orçamento de 20 dias", SourceRequest, "Orçamento vale por 15 dias", 0.9, false},
+		"assunto sem relação":          {"ADD", "Senha expira em 15 dias", "A senha expira em 15 dias.", "arruma o botão da tela 15", SourceRequest, "", 0.9, false},
+		"por cento em decimal":         {"ADD", "Multa de 7% no atraso", "Multa de 7% no atraso (TAXA = 0.07).", "a multa no atraso é de 7%", SourceRequest, "", 0.9, true},
+		"decimal de outra taxa":        {"ADD", "Multa de 7% no atraso", "Multa de 7% no atraso (TAXA = 0.08).", "a multa no atraso é de 7%", SourceRequest, "", 0.9, false},
+		"segundos em ms":               {"ADD", "Timeout de 10 segundos", "Timeout de 10 segundos (10000 ms).", "o timeout é de 10 segundos", SourceRequest, "", 0.9, true},
+		"mil por extenso":              {"ADD", "Limite diário de R$ 20.000", "Limite diário de R$ 20.000.", "o limite diário é de 20 mil", SourceRequest, "", 0.9, true},
 	} {
 		it := Item{Op: c.op, Title: c.title, Body: c.body, Confidence: c.confidence, Evidence: []Evidence{{Source: c.source, Quote: c.said}}}
 		e := Episode{UserRequest: c.said}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -111,11 +112,11 @@ func TestQuarantine(t *testing.T) {
 func TestRuleChange(t *testing.T) {
 	f, model, w := setup(t)
 	ctx := t.Context()
-	model.answer = says(t, item{"title": "Multa acima de R$ 100", "body": "Multa só acima de R$ 100.", "confidence": 0.8})
+	model.answer = says(t, item{"title": "Multa acima de R$ 100", "body": "Multa só acima de R$ 100.", "confidence": 0.6})
 	f.Turn(t, turn)
 	w.step(ctx)
 	approveAll(t, f)
-	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "kind": "FEATURE", "topic_key": "outro.nome", "scope": "module", "confidence": 0.8})
+	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "kind": "FEATURE", "topic_key": "outro.nome", "scope": "module", "confidence": 0.6})
 	f.Turn(t, turn)
 	w.step(ctx)
 	if !strings.Contains(model.requests[1].User, "[1] cobranca.multa | Multa acima de R$ 100") {
@@ -210,12 +211,23 @@ func TestDictatedRule(t *testing.T) {
 		t.Errorf("a regra desfeita não ficou no histórico: %s", got)
 	}
 
-	next(says("a multa agora vale a partir de 300"), rule("CONTRADICTS", "300", "a multa agora vale a partir de 300"))
+	next(says("a multa vale a partir de 300"), rule("CONTRADICTS", "300", "a multa vale a partir de 300"))
 	check("contradição", first, "1")
 	approveAll(t, f)
 	approved := f.Text(t, `SELECT id::text FROM memory_items WHERE title = 'Multa a partir de R$ 300' AND upper_inf(recorded_during)`)
 	if err := f.Store.Undo(ctx, approved); err != store.ErrStale {
 		t.Errorf("desfez uma regra revisada: %v", err)
+	}
+
+	stated := rule("CONTRADICTS", "400", "a multa passa a valer a partir de 400")
+	target, err := strconv.Atoi(f.Text(t, `SELECT ref::text FROM memory_items WHERE id = $1`, approved))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stated["target_ref"] = target
+	next(says("a multa passa a valer a partir de 400"), stated)
+	if got := f.Text(t, current); !strings.HasSuffix(got, ":Multa a partir de R$ 400:ditado") || strings.Contains(got, "|") {
+		t.Errorf("mudança dita, chamada de contradição: vigente = %s", got)
 	}
 }
 

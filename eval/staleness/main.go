@@ -225,7 +225,7 @@ func playRound(ctx context.Context, work string, projects int, cases []*testCase
 		var steps []play
 		for i, c := range cases {
 			if n, ok := c.at(round); ok && c.project == p {
-				steps = append(steps, play{id: fmt.Sprintf("r%d-c%d", round, i), cwd: cwd, turn: c.Turns[n]})
+				steps = append(steps, play{id: fmt.Sprintf("r%d-c%d", round, i), cwd: cwd, turn: c.Turns[n], past: c.Turns[:n]})
 			}
 		}
 		for part := range slices.Chunk(steps, turnsPerSession) {
@@ -247,15 +247,18 @@ func playSession(ctx context.Context, project int, cwd string, steps []play, sys
 	for _, step := range steps {
 		step.session = session
 		file := filepath.Join(cwd, step.turn.Path)
-		if old, err := os.ReadFile(file); err == nil {
-			step.old = strings.TrimSpace(string(old))
+		content, err := os.ReadFile(file)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
 		}
+		var after string
+		step.old, after = step.edit(string(content))
 		for _, s := range systems {
 			if err := s.before(ctx, project, step); err != nil {
 				return err
 			}
 		}
-		if err := os.WriteFile(file, []byte(step.turn.Code+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(file, []byte(after), 0o644); err != nil {
 			return err
 		}
 		for _, s := range systems {

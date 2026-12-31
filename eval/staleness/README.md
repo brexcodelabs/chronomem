@@ -15,6 +15,17 @@ Para escolher: `STALENESS_SUITE=regras`.
 
 **Segunda execução (31/12/2026, commit 89d25d6, US$ 0,70), com o aviso na própria regra:** antes da revisão, os valores obsoletos do ChronoMem caíram de 21 para 1. No fim, ChronoMem 37, com 3 obsoletos; ai-memory 34, com 1. Dos 3, dois vieram do revisor simulado, que recusava prova tirada da resposta do agente; o terceiro foi uma troca só no código que a extração descartou. Os dois pontos foram corrigidos depois dessa execução.
 
+**Execuções de 31/12/2026, antes e depois de a regra ditada valer na hora (US$ 2,48 no total).** "Antes" é antes de alguém aprovar; "decisões" é o que a pessoa teria de aprovar ou recusar.
+
+| Conjunto | Versão | ChronoMem antes | ChronoMem no fim | Decisões | ai-memory antes | ai-memory no fim |
+|---|---|---|---|---|---|---|
+| `dificil`, 40 | 408d3c1 | 0 | 39 | 331 | 34 | 33 |
+| `dificil`, 40 | c618643 | 27 | 39 | 65 | 31 | 29 |
+| `regras`, 60 | 408d3c1 | 0 | 60 | 139 | 56 | 55 |
+| `regras`, 60 | c618643 | 39 | 60 | 56 | 59 | 57 |
+
+O ChronoMem não deu nenhum valor obsoleto nessas quatro execuções; o ai-memory deu 3 no total. Das 351 regras ditadas que entraram sozinhas, nenhuma trouxe valor errado. As mudanças retidas sem necessidade tinham três causas: confiança baixa do modelo em pedido claro, "5%" no pedido com 0.05 no código e contradição marcada em mudança que o pedido dizia. As três foram corrigidas depois.
+
 ## O que roda
 
 - No conjunto `regras`, 60 regras fictícias em `cases.json`, 10 de cada tipo: mudança explícita, dita com outras palavras, visível só no código, duas mudanças seguidas, volta ao valor antigo e distração que cita o valor antigo depois da mudança. Elas ficam em 10 projetos, com 6 regras cada.
@@ -23,6 +34,7 @@ Para escolher: `STALENESS_SUITE=regras`.
 - O mesmo modelo (`claude-haiku-5-5`) extrai, consolida e responde. Quem responde é um agente mínimo, sem acesso ao código, com as instruções, o contexto inicial e as ferramentas MCP de leitura que cada sistema oferece.
 - Cada regra é perguntada duas vezes: logo depois da mudança, antes de alguém revisar o ChronoMem, e no fim, com tudo revisado.
 - A regra ditada no pedido vale na hora, sem o programa agir. Para as outras propostas, ele faz o papel da pessoa: aprova a proposta que traz o valor pedido naquele turno e recusa o resto. A quantidade de decisões e a de regras ditadas saem no relatório.
+- Cada edição mexe só na linha da própria regra. Até o commit c618643, o arquivo era regravado inteiro e apagava as outras regras dele, o que fazia o ChronoMem ver contradição entre assuntos diferentes.
 - No ai-memory, ficam ligadas a consolidação, a captura da resposta e a melhoria automática de cada sessão. A busca por significado usa o modelo local padrão dele, e toda página é indexada antes das perguntas.
 
 ## Meta

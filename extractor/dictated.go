@@ -1,73 +1,129 @@
 package extractor
 
 import (
+	"math"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
 const (
-	dictatedConfidence = 0.9 // o prompt reserva essa faixa para o que o pedido afirma
+	dictatedConfidence = 0.7 // abaixo disso o próprio modelo desconfia; acima, quem decide é a conferência com o pedido
 	wordStem           = 5   // "permite" e "permitir" contam como a mesma palavra
 	minWord            = 4
 )
 
 var (
-	numbers       = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
-	thousands     = regexp.MustCompile(`[.,](\d{3})\b`)
-	zeroDecimals  = regexp.MustCompile(`[.,]0+$`)
+	numbers      = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
+	thousands    = regexp.MustCompile(`[.,](\d{3})\b`)
+	zeroDecimals = regexp.MustCompile(`[.,]0+$`)
+	withUnit     = regexp.MustCompile(`(\d+(?:[.,]\d+)*)\s*(%|por cento|mil\b|segundos?\b|minutos?\b|horas?\b)`)
+	// Contradição só vira troca quando o pedido diz que o valor mudou. Sem isso pode ser citação de um valor antigo.
+	changeWords   = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|que|amos)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar))\b`)
+	hedgeWords    = regexp.MustCompile(`\?|\b(talvez|acho|achei|sera que|e se|quem sabe|nao sei)\b`)
 	wordSeparator = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
 
 // Dictated diz se o usuário afirmou o fato no próprio pedido. Não confia na avaliação do modelo: todo número do item precisa
-// estar no trecho citado do pedido ou no fato que ele troca, e o que há de novo no título precisa ter sido dito.
+// estar no trecho citado do pedido ou no fato que ele troca, e o que há de novo nele precisa ter sido dito.
 func (it Item) Dictated(e Episode) bool {
-	if it.Doubtful || (it.Op != "ADD" && it.Op != "SUPERSEDE") || it.Confidence < dictatedConfidence {
+	if it.Doubtful || it.Op == "CONFIRM" || it.Confidence < dictatedConfidence {
 		return false
 	}
-	var said, target string
+	var said string
+	var target *ActiveFact
 	for _, ev := range it.Evidence {
 		if ev.Source == SourceRequest {
 			said += " " + ev.Quote
 		}
 	}
-	if said == "" || strings.Contains(said, "?") {
-		return false // pergunta não é ordem
+	plain := withoutAccent.Replace(strings.ToLower(said))
+	if said == "" || hedgeWords.MatchString(plain) || (it.Op == "CONTRADICTS" && !changeWords.MatchString(plain)) {
+		return false // pergunta e palpite não são ordem
 	}
 	if it.TargetRef != nil {
-		for _, f := range e.ActiveFacts {
+		for i, f := range e.ActiveFacts {
 			if f.Ref == *it.TargetRef {
-				target = f.Title + " " + f.Body
+				target = &e.ActiveFacts[i]
 			}
 		}
 	}
-	saidNumbers, targetNumbers := numberSet(said), numberSet(target)
+	saidNumbers, targetNumbers := withUnits(said), map[string]bool{}
+	saidWords, targetWords, titleWords := stems(said), map[string]bool{}, stems(it.Title)
+	if target != nil {
+		targetNumbers, targetWords = withUnits(target.Title+" "+target.Body), stems(target.Title+" "+target.Body)
+		if !sameSubject(target.Title, titleWords, saidWords) {
+			return false
+		}
+	}
 	for n := range numberSet(it.Title + " " + it.Body) {
 		if !saidNumbers[n] && !targetNumbers[n] {
 			return false
 		}
 	}
-	saidWords, targetWords := stems(said), stems(target)
-	fresh, heard := 0, 0
-	for w := range stems(it.Title) {
-		if targetWords[w] {
+	fresh, heard := news(titleWords, targetWords, saidWords)
+	if fresh == 0 { // o título não mudou; a novidade está no corpo ("Limite por nível de conta")
+		fresh, heard = news(stems(it.Body), targetWords, saidWords)
+	}
+	return heard > 0 && heard*2 >= fresh
+}
+
+// news conta o que as palavras trazem além do fato antigo e quanto disso o usuário disse.
+func news(words, known, said map[string]bool) (fresh, heard int) {
+	for w := range words {
+		if known[w] {
 			continue
 		}
 		fresh++
-		if saidWords[w] {
+		if said[w] {
 			heard++
 		}
 	}
-	// Sem nada novo no título em relação ao fato antigo, a troca não tem o que provar: fica para a pessoa.
-	if target != "" && fresh == 0 {
-		return false
+	return fresh, heard
+}
+
+// sameSubject evita que uma regra encerre outra só porque as duas moram no mesmo arquivo.
+func sameSubject(oldTitle string, title, said map[string]bool) bool {
+	total, kept := 0, 0
+	numbers := numberSet(oldTitle)
+	for w := range stems(oldTitle) {
+		if numbers[w] {
+			continue
+		}
+		total++
+		if title[w] || said[w] {
+			kept++
+		}
 	}
-	return heard > 0 && heard*2 >= fresh
+	return kept*2 > total
+}
+
+// O código costuma guardar o valor em outra unidade: 5% vira 0.05, 10 segundos vira 10000 ms.
+var unitFactors = map[string][]float64{"%": {0.01}, "por cento": {0.01}, "mil": {1000}, "segundo": {1000}, "minuto": {60, 60_000}, "hora": {60, 3600, 3_600_000}}
+
+func withUnits(text string) map[string]bool {
+	out := numberSet(text)
+	for _, m := range withUnit.FindAllStringSubmatch(strings.ToLower(text), -1) {
+		value, err := strconv.ParseFloat(plainNumber(m[1]), 64)
+		if err != nil {
+			continue // versão ou data, como 1.2.3
+		}
+		for _, factor := range unitFactors[strings.TrimSuffix(m[2], "s")] {
+			// Seis casas bastam para taxa e escondem o erro binário de 0.07.
+			out[strconv.FormatFloat(math.Round(value*factor*1e6)/1e6, 'f', -1, 64)] = true
+		}
+	}
+	return out
+}
+
+func plainNumber(n string) string {
+	return strings.ReplaceAll(zeroDecimals.ReplaceAllString(thousands.ReplaceAllString(n, "$1"), ""), ",", ".")
 }
 
 func numberSet(text string) map[string]bool {
 	out := map[string]bool{}
 	for _, n := range numbers.FindAllString(text, -1) {
-		out[strings.ReplaceAll(zeroDecimals.ReplaceAllString(thousands.ReplaceAllString(n, "$1"), ""), ",", ".")] = true
+		out[plainNumber(n)] = true
 	}
 	return out
 }

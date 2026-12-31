@@ -58,7 +58,21 @@ type editReply struct {
 type play struct {
 	session, id, cwd string
 	turn             turn
+	past             []turn // os turnos anteriores da mesma regra
 	old              string
+}
+
+// edit devolve o trecho que o turno troca e o arquivo depois dele. As outras regras do mesmo arquivo ficam onde estão.
+func (p play) edit(content string) (old, after string) {
+	for _, before := range append(slices.Clone(p.past), p.turn) {
+		if before.Path == p.turn.Path && strings.Contains(content, before.Code+"\n") {
+			old = before.Code
+		}
+	}
+	if old == "" {
+		return "", content + p.turn.Code + "\n"
+	}
+	return old, strings.Replace(content, old+"\n", p.turn.Code+"\n", 1)
 }
 
 func (p play) final() string {

@@ -18,6 +18,7 @@ Como escolher "kind"
 
 Como escolher "op" e "target_ref"
 - Compare com <fatos_ativos>. Mesmo assunto e mesmo valor: CONFIRM. Mesmo assunto e valor novo, com mudança intencional no pedido: SUPERSEDE. Mesmo assunto e valor incompatível, sem o pedido explicar: CONTRADICTS. Assunto novo: ADD.
+- Mesmo assunto é a mesma medida da mesma coisa. Outra constante, outro prazo ou outro limite é ADD, mesmo que more no mesmo arquivo ou que o diff tenha removido a linha antiga: "reposição abaixo de 18 unidades" não troca "pedido mínimo de 10 unidades".
 - CONFIRM, SUPERSEDE e CONTRADICTS exigem o target_ref de um item que está em <fatos_ativos>. ADD exige target_ref null.
 
 Campos

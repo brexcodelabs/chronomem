@@ -146,6 +146,10 @@ func (s *Store) ApplyExtraction(ctx context.Context, j *Job, items []extractor.I
 
 func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 	origin := j.origin(item.Evidence)
+	dictated := !j.Unproven && item.Dictated(j.Episode)
+	if dictated && item.Op == "CONTRADICTS" {
+		item.Op = "SUPERSEDE" // o pedido diz que o valor mudou
+	}
 	var lineage *string
 	if item.Op == "CONFIRM" {
 		if err := tx.QueryRow(ctx, `SELECT confirm_item($1, $2, $3::trust_origin)::text`, j.ProjectID, item.TargetRef, origin).Scan(&lineage); err != nil {
@@ -179,7 +183,7 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 			return err
 		}
 	}
-	if !j.Unproven && item.Dictated(j.Episode) {
+	if dictated {
 		// A proposta recém-criada tem o id igual ao da linhagem. O banco ainda recusa contradição e turno atrasado.
 		if _, err := tx.Exec(ctx, `SELECT accept_dictated($1, $2)`, *lineage, j.EpisodeID); err != nil {
 			return fmt.Errorf("ativar regra ditada: %w", err)
