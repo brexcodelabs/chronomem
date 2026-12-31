@@ -598,3 +598,37 @@ func TestAppRoleCannotBypass(t *testing.T) {
 		}
 	}
 }
+
+// Aprovar a regra de um produto não pode encerrar a de outro que o modelo pôs no mesmo assunto.
+func TestApprovalKeepsOtherProduct(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	const said = "a devolução de flauta é aceita até 22 dias"
+	first := item{"topic_key": "devolucao.prazo-flauta", "title": "Devolução de flauta aceita em até 22 dias", "body": "Até 22 dias.",
+		"evidence": quote("pedido", said)}
+	for i, step := range []struct {
+		said string
+		item item
+	}{
+		{said, first},
+		{"a devolução de pandeiro é aceita até 22 dias depois da compra", item{"op": "CONFIRM", "target_ref": 1, "topic_key": "devolucao.prazo-flauta", "title": first["title"], "body": "Até 22 dias.",
+			"evidence": quote("pedido", "a devolução de pandeiro é aceita até 22 dias depois da compra")}},
+	} {
+		e := turn
+		e.Key, e.UserIntent, e.OccurredAt = "produto-"+strings.Repeat("x", i+1), step.said, turn.OccurredAt.Add(time.Duration(i)*time.Hour)
+		model.answer = says(t, step.item)
+		f.Turn(t, e)
+		w.step(ctx)
+	}
+	pending, err := f.Store.Proposals(ctx)
+	if err != nil || len(pending) != 1 || pending[0].SimilarTopic == nil {
+		t.Fatalf("propostas = %+v, %v", pending, err)
+	}
+	if err := f.Store.Approve(ctx, pending[0].ID, time.Time{}, false); err != nil {
+		t.Fatal(err)
+	}
+	items, err := f.Store.ActiveItems(ctx)
+	if err != nil || len(items) != 2 || items[0].Until != nil || items[1].Until != nil {
+		t.Errorf("itens = %+v, %v", items, err)
+	}
+}

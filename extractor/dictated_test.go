@@ -236,3 +236,31 @@ func TestConfirmMustRepeatTheFact(t *testing.T) {
 		}
 	}
 }
+
+// Regra nova que o modelo pôs no assunto de outra ganha assunto próprio e espera a pessoa.
+func TestOwnTopic(t *testing.T) {
+	const flute, delivery = "Devolução de flauta aceita em até 22 dias", "Entrega de compressor em até 9 dias"
+	for name, c := range map[string]struct{ op, target, title, said, want, topic string }{
+		"confirmação de outro produto": {"CONFIRM", flute, flute, "a devolução de pandeiro é aceita até 22 dias depois da compra", "ADD", "a.prazo-pandeiro"},
+		"alvo de outra regra":          {"CONTRADICTS", delivery, "Devolução de compressor aceita até 16 dias", "a devolução de compressor é aceita até 16 dias depois da compra", "ADD", "a.prazo-devolucao"},
+		"assunto copiado":              {"ADD", flute, "Devolução de pandeiro aceita em até 30 dias", "a devolução de pandeiro é aceita em até 30 dias", "ADD", "a.prazo-pandeiro"},
+		"mudança dita":                 {"SUPERSEDE", "Senha expira a cada 90 dias", "Credencial do colaborador expira a cada 120 dias", "a credencial do colaborador passa a expirar a cada 120 dias", "SUPERSEDE", "a.prazo"},
+		"mesma regra, outro valor":     {"CONTRADICTS", flute, "Devolução de flauta aceita em até 25 dias", "a devolução de flauta é aceita em até 25 dias", "CONTRADICTS", "a.prazo"},
+	} {
+		ref := 11
+		e := Episode{UserRequest: c.said, ActiveFacts: []ActiveFact{{Ref: ref, TopicKey: "a.prazo", Title: c.target, Body: c.target + "."}}}
+		raw := Item{Op: c.op, Kind: "BUSINESS_RULE", TopicKey: "a.prazo", Scope: "project", SingleValue: true, Title: c.title, Body: c.title + ".", Confidence: 0.9,
+			Evidence: []Evidence{{SourceRequest, c.said}}}
+		if c.op != "ADD" {
+			raw.TargetRef = &ref
+		}
+		kept, dropped := Verify(Extraction{Items: []Item{raw}}, e)
+		if len(kept) != 1 {
+			t.Fatal(name, dropped)
+		}
+		got := kept[0]
+		if got.Op != c.want || got.TopicKey != c.topic || (got.Op == "ADD") != (got.TargetRef == nil) || (got.Op == "ADD" && got.Dictated(e)) {
+			t.Errorf("%s: %s %s, ditada %v", name, got.Op, got.TopicKey, got.Dictated(e))
+		}
+	}
+}
