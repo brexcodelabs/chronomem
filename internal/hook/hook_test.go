@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -187,6 +188,49 @@ func TestOrphanTurns(t *testing.T) {
 	}
 	if all[1].UserIntent != "segundo pedido" || !strings.Contains(all[1].Diff, "-dois()\n+tres()") {
 		t.Errorf("segundo = %+v", all[1])
+	}
+}
+
+func TestOrphanKeepsItsTime(t *testing.T) {
+	m := newMachine(t)
+	m.write("a.ts", "um()\n")
+	m.claude("prompt", "s1", "pedido velho", "")
+	time.Sleep(50 * time.Millisecond)
+	began := time.Now()
+	m.claude("session-start", "s1", "", "")
+	if e := m.received(1)[0]; !e.OccurredAt.Before(began) {
+		t.Errorf("o turno sem fim ficou com a data de quando foi fechado: %v", e.OccurredAt)
+	}
+}
+
+func TestLinkedFolderInsideRepository(t *testing.T) {
+	m := newMachine(t)
+	m.write(".git/HEAD", "ref: refs/heads/main\n")
+	m.write("sub/a.ts", "um()\n")
+	dir, err := StateDir(m.getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(m.work, "sub")
+	r := newRunner(dir, client.Credentials{}, slog.New(slog.DiscardHandler))
+	if err := addPath(r.linksFile(), sub); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(sub, "dentro"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for cwd, want := range map[string]string{m.work: m.work, sub: sub, filepath.Join(sub, "dentro"): sub} {
+		if _, root, err := r.locate(t.Context(), cwd); err != nil || root != want {
+			t.Errorf("%s: raiz = %s, %v", cwd, root, err)
+		}
+	}
+}
+
+func TestBigFileIsNotFormatting(t *testing.T) {
+	stat := client.DiffStat{}
+	e := buildEpisode(&Turn{Prompt: "ajusta"}, []snapshot.Change{{Path: "dados.sql", Status: "modified"}}, stat)
+	if e.NoiseReason != "" || e.DiffStat.Unscanned == "" {
+		t.Errorf("episódio = %+v", e)
 	}
 }
 

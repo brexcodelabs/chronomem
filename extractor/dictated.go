@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -28,13 +29,13 @@ var (
 // Dictated diz se o usuário afirmou o fato no próprio pedido. Não confia na avaliação do modelo: todo número do item precisa
 // estar no trecho citado do pedido ou no fato que ele troca, e o que há de novo nele precisa ter sido dito.
 func (it Item) Dictated(e Episode) bool {
-	if it.Op == "CONFIRM" || it.Confidence < dictatedConfidence {
+	if it.Op == "CONFIRM" || it.Unquoted || it.Confidence < dictatedConfidence {
 		return false
 	}
-	said := it.said()
+	said, context := it.said(), it.context(e.UserRequest)
 	var target *ActiveFact
-	plain := withoutAccent.Replace(strings.ToLower(said))
-	if said == "" || hedgeWords.MatchString(plain) || (it.Op == "CONTRADICTS" && !changeWords.MatchString(plain)) {
+	plain := plainText(context)
+	if said == "" || !it.saidDate(context, e.OccurredAt) || hedgeWords.MatchString(plain) || (it.Op == "CONTRADICTS" && !changeWords.MatchString(plain)) {
 		return false // pergunta e palpite não são ordem
 	}
 	// O modelo falou em troca sem apontar o quê. Se o pedido também fala, existe um valor antigo que ninguém achou.
@@ -47,6 +48,13 @@ func (it Item) Dictated(e Episode) bool {
 				target = &e.ActiveFacts[i]
 			}
 		}
+	}
+	old := ""
+	if target != nil {
+		old = target.Title + " " + target.Body
+	}
+	if !sameLimits(context, it.Title, it.Body, old) {
+		return false
 	}
 	saidNumbers, targetNumbers := withUnits(said), map[string]bool{}
 	nearNumbers := map[string]bool{}
@@ -78,6 +86,136 @@ func (it Item) Dictated(e Episode) bool {
 		fresh, heard = news(stems(it.Body), targetWords, saidWords)
 	}
 	return heard > 0 && heard*2 >= fresh
+}
+
+func plainText(text string) string { return withoutAccent.Replace(strings.ToLower(text)) }
+
+var sentenceEnd = regexp.MustCompile(`[.!?;](?:\s|$)`)
+
+// context devolve as frases inteiras do pedido de onde saíram as citações. "pode parcelar" pode ter vindo de "não pode parcelar".
+func (it Item) context(request string) string {
+	var out []string
+	for _, ev := range it.Evidence {
+		if ev.Source != SourceRequest {
+			continue
+		}
+		quote, found := collapse(ev.Quote), collapse(ev.Quote)
+		for _, text := range append(strings.Split(request, "\n"), request) {
+			text = collapse(text)
+			at := strings.Index(text, quote)
+			if at < 0 {
+				continue
+			}
+			from, to := 0, len(text)
+			for _, end := range sentenceEnd.FindAllStringIndex(text, -1) {
+				if end[1] <= at {
+					from = end[1]
+				}
+				if end[1] >= at+len(quote) {
+					to = end[1]
+					break
+				}
+			}
+			found = text[from:to]
+			break
+		}
+		out = append(out, found)
+	}
+	return strings.Join(out, " ")
+}
+
+// limit é um tipo de palavra que inverte ou restringe uma regra. said é a forma direta; meant inclui os jeitos de dizer o mesmo.
+type limit struct{ said, meant *regexp.Regexp }
+
+var (
+	limits = []limit{
+		{regexp.MustCompile(`\b(nao|nunca|jamais|sem|nem|nenhum|nenhuma|proib\w*)\b`),
+			regexp.MustCompile(`\b(nao|nunca|jamais|sem|nem|nenhum|nenhuma|proib\w*|ved(a|ad)\w*|imped\w*|bloque\w*|recus\w*|inativ\w*|ausen\w*|falt\w*|dispens\w*|isent\w*|deix\w*)\b`)},
+		{regexp.MustCompile(`\b(exceto|salvo|a nao ser|com excecao|menos (o|a|os|as|em|no|na|nos|nas|para|quem))\b`),
+			regexp.MustCompile(`\b(exceto|salvo|a nao ser|excecao|excecoes|excet\w*|exclu\w*|menos|nao)\b`)},
+		{regexp.MustCompile(`\b(so|somente|apenas|exclusiv\w*)\b`),
+			regexp.MustCompile(`\b(so|somente|apenas|exclusiv\w*|unic\w*|restri\w*|exig\w*|requer\w*|obrigat\w*|minim\w*|precisa\w*|limit\w*)\b`)},
+	}
+	// "agora é 5%, não 2%" e "só a partir de 350" não mudam o sentido do valor novo.
+	oldValue  = regexp.MustCompile(`\bnao( (e|era|sao|sera|fica|vale))? mais( (e|por|com|de|em|no|na|os|as|o|a|r\$))*\s*(\d|quem\b)|\bnao( (e|era|sao|de|em|por|os|as|o|a|r\$))*\s*\d`)
+	redundant = regexp.MustCompile(`\b(so|somente|apenas) (a partir|depois|ate|com|quando|se)\b`)
+)
+
+// sameLimits recusa a regra que perdeu ou ganhou uma negação, uma exceção ou um "só" em relação ao que o usuário disse.
+func sameLimits(said, title, body, old string) bool {
+	said = redundant.ReplaceAllString(oldValue.ReplaceAllString(plainText(said), " "), "$2")
+	title, old = redundant.ReplaceAllString(plainText(title), "$2"), plainText(old)
+	written := title + " " + redundant.ReplaceAllString(plainText(body), "$2")
+	for _, l := range limits {
+		if l.said.MatchString(said) && !l.meant.MatchString(written) {
+			return false
+		}
+		if l.said.MatchString(written) && !l.meant.MatchString(said) && !l.meant.MatchString(old) {
+			return false
+		}
+	}
+	return true
+}
+
+var (
+	months    = []string{"janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"}
+	dateWords = regexp.MustCompile(`\b(hoje|ontem|amanha|desde|dia \d|(segunda|terca|quarta|quinta|sexta|sabado|domingo)|semana|mes|ano|` + strings.Join(months, "|") + `)\b|\d/\d|\b20\d\d\b`)
+	dayMonth  = regexp.MustCompile(`\b(\d{1,2})/(\d{1,2})\b`)
+)
+
+// Since é quando o fato começou a valer. Sem data, com data ilegível ou com a do próprio dia, vale o momento do turno.
+func (it Item) Since(occurred time.Time) time.Time {
+	at, ok := it.date(occurred)
+	if !ok || sameDay(at, occurred) {
+		return occurred
+	}
+	return at
+}
+
+func (it Item) date(occurred time.Time) (time.Time, bool) {
+	if it.ValidFrom == nil {
+		return time.Time{}, false
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", time.DateOnly} {
+		at, err := time.ParseInLocation(layout, strings.TrimSpace(*it.ValidFrom), time.Local)
+		if err == nil && at.Year() >= 2000 && at.Before(occurred.AddDate(5, 0, 0)) {
+			return at, true
+		}
+	}
+	return time.Time{}, false
+}
+
+func sameDay(a, b time.Time) bool {
+	return a.Local().Format(time.DateOnly) == b.Local().Format(time.DateOnly)
+}
+
+// saidDate confere a data do modelo com as palavras do pedido. "Semana que vem" depende de conta: quem confirma é a pessoa.
+func (it Item) saidDate(said string, occurred time.Time) bool {
+	if it.ValidFrom == nil {
+		return true
+	}
+	at, ok := it.date(occurred)
+	if !ok {
+		return false
+	}
+	said = plainText(said)
+	at = at.Local()
+	switch {
+	case sameDay(at, occurred):
+		return !strings.Contains(said, "amanha") && !strings.Contains(said, "ontem")
+	case sameDay(at, occurred.AddDate(0, 0, 1)) && strings.Contains(said, "amanha"),
+		sameDay(at, occurred.AddDate(0, 0, -1)) && strings.Contains(said, "ontem"):
+		return true
+	}
+	for _, m := range dayMonth.FindAllStringSubmatch(said, -1) {
+		day, _ := strconv.Atoi(m[1]) // a expressão só deixa passar números
+		month, _ := strconv.Atoi(m[2])
+		if day == at.Day() && month == int(at.Month()) {
+			return true
+		}
+	}
+	return strings.Contains(said, at.Format(time.DateOnly)) || (strings.Contains(said, months[at.Month()-1]) &&
+		(at.Day() == 1 || regexp.MustCompile(`\b0?`+strconv.Itoa(at.Day())+` de `).MatchString(said)))
 }
 
 func (it Item) said() string {
@@ -126,7 +264,7 @@ func (it Item) SameSubject(oldTitle string) bool {
 	}
 	// "Devolução de violão" e "Devolução de contrabaixo": uma palavra trocada só é a mesma regra se o pedido fala em mudança.
 	// Sem número no título, a palavra trocada é o próprio valor: "grava no Cassandra" e "grava no ClickHouse".
-	if len(numbers) > 0 && kept < total && added > 0 && !changeWords.MatchString(withoutAccent.Replace(strings.ToLower(it.said()))) {
+	if len(numbers) > 0 && kept < total && added > 0 && !changeWords.MatchString(plainText(it.said())) {
 		return false
 	}
 	return kept*2 > total
@@ -171,4 +309,21 @@ func stems(text string) map[string]bool {
 		}
 	}
 	return out
+}
+
+// MayReplace diz se a regra ditada troca o valor de oldTitle. Com similar, só o nome do assunto é parecido: basta a suspeita.
+func (it Item) MayReplace(oldTitle string, similar bool) bool {
+	if !similar || it.SameSubject(oldTitle) {
+		return it.SameSubject(oldTitle)
+	}
+	if !changeWords.MatchString(plainText(it.said())) {
+		return false
+	}
+	numbers, words := numberSet(oldTitle), stems(it.Title+" "+it.said())
+	for w := range stems(oldTitle) {
+		if !numbers[w] && words[w] {
+			return true
+		}
+	}
+	return false
 }

@@ -249,6 +249,54 @@ func TestDictatedKeepsOtherRule(t *testing.T) {
 	}
 }
 
+// O modelo dá outro nome ao assunto de uma regra que já existe. Sem a pessoa, os dois valores ficariam valendo.
+func TestDictatedWaitsOnSimilarTopic(t *testing.T) {
+	f, model, w := setup(t)
+	for _, c := range []struct{ topic, title, said, want string }{
+		{"cobranca.multa", "Multa por atraso de 2%", "a multa por atraso é de 2%", "1"},
+		{"cobranca.multas", "Multa por atraso de 5%", "a multa por atraso agora é 5%", "1"},
+		{"cobranca.multa-b", "Boleto vence em 10 dias", "o boleto vence em 10 dias", "2"},
+	} {
+		model.answer = says(t, item{"topic_key": c.topic, "title": c.title, "body": c.title + ".", "evidence": quote("pedido", c.said)})
+		f.Turn(t, store.Episode{UserIntent: c.said, AssistantFinal: "feito"})
+		w.step(t.Context())
+		if got := f.Text(t, `SELECT count(*)::text FROM memory_items WHERE status = 'active' AND upper_inf(recorded_during)`); got != c.want {
+			t.Errorf("%s: %s valendo", c.title, got)
+		}
+	}
+}
+
+// Uma regra com data marcada aparece separada, e a de hoje segue como a atual até lá.
+func TestScheduledRule(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	for _, c := range []item{
+		{"title": "Multa de 2%", "body": "Multa de 2%.", "evidence": quote("pedido", "a multa é de 2%")},
+		{"op": "SUPERSEDE", "target_ref": 1, "title": "Multa de 5%", "body": "Multa de 5%.", "valid_from": time.Now().AddDate(0, 0, 1).Format(time.DateOnly),
+			"evidence": quote("pedido", "a partir de amanhã a multa passa a ser de 5%")},
+	} {
+		model.answer = says(t, c)
+		f.Turn(t, store.Episode{UserIntent: c["evidence"].([]any)[0].(map[string]any)["quote"].(string), OccurredAt: time.Now(), AssistantFinal: "feito"})
+		w.step(ctx)
+	}
+	items, err := f.Store.ActiveItems(ctx)
+	if err != nil || len(items) != 2 {
+		t.Fatalf("itens = %+v, %v", items, err)
+	}
+	for _, it := range items {
+		if it.Scheduled != (it.Title == "Multa de 5%") || (it.Until != nil) != (it.Title == "Multa de 2%") {
+			t.Errorf("%s: agendada %v, até %v", it.Title, it.Scheduled, it.Until)
+		}
+	}
+	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "title": "Multa de 3%", "body": "Multa de 3%.", "confidence": 0.6})
+	f.Turn(t, turn)
+	w.step(ctx)
+	pending, err := f.Store.Proposals(ctx)
+	if err != nil || len(pending) != 1 || len(pending[0].Replaces) != 1 || pending[0].Replaces[0].Title != "Multa de 2%" {
+		t.Errorf("proposta = %+v, %v", pending, err)
+	}
+}
+
 func approveAll(t *testing.T, f *storetest.Fixture) {
 	t.Helper()
 	pending, err := f.Store.Proposals(t.Context())
@@ -409,6 +457,24 @@ func TestFailures(t *testing.T) {
 	}
 	if got := state(second); got != "queued 0 true" {
 		t.Errorf("falta de saldo descontou tentativa: %s", got)
+	}
+
+	// 403 pode ser a moderação recusando só este texto: ele sai da frente depois do limite.
+	model.answer = fails(403)
+	for range maxAttempts - 1 {
+		again()
+		w.step(ctx)
+	}
+	if got := state(second); got != "queued 7 true" {
+		t.Errorf("403 antes do limite = %s", got)
+	}
+	again()
+	w.step(ctx)
+	if got := state(second); !strings.HasPrefix(got, "failed 8") {
+		t.Errorf("403 no limite = %s", got)
+	}
+	if err := f.Store.RetryEpisode(ctx, second); err != nil {
+		t.Fatal(err)
 	}
 
 	// Resposta inutilizável: uma nova chance só com a reserva, e depois falha.

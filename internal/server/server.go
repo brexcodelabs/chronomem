@@ -155,6 +155,7 @@ type sessionRequest struct {
 	Epoch           *int64          `json:"epoch"`      // epoch do índice que o cliente tem em disco
 	ProjectID       string          `json:"project_id"` // projeto a que esse índice pertence
 	ModuleID        string          `json:"module_id"`
+	CopiedAt        *time.Time      `json:"copied_at"` // quando o cliente gravou esse índice
 }
 
 type placeResponse struct {
@@ -227,6 +228,14 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 	}
 	out := sessionResponse{Ctx: sess.Ctx, placeResponse: toPlaceResponse(sess.Place)}
 	unchanged := req.Epoch != nil && *req.Epoch == sess.Epoch && req.ProjectID == sess.ProjectID && req.ModuleID == sess.ModuleID
+	if unchanged {
+		moved, err := s.store.ValidityMoved(r.Context(), sess, req.CopiedAt)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		unchanged = !moved
+	}
 	if !unchanged {
 		index, err := s.store.Index(r.Context(), sess)
 		if err != nil {

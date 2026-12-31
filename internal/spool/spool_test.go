@@ -89,3 +89,26 @@ func TestBackoffAndCorruptedFile(t *testing.T) {
 		t.Errorf("%d tentativas, %+v, %v", calls, st, err)
 	}
 }
+
+// O token vencido de um agente não segura os episódios dos outros.
+func TestRefusedTokenStopsOnlyItsAgent(t *testing.T) {
+	s := New(t.TempDir())
+	add(t, s, "a")
+	add(t, s, "b")
+	if err := s.Add(Entry{Agent: "claude-code", NativeSession: "s", Episode: client.Episode{IdempotencyKey: strings.Repeat("c", 64), OccurredAt: time.Now()}}); err != nil {
+		t.Fatal(err)
+	}
+	good, got := counting(t)
+	calls := 0
+	refused := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls++; w.WriteHeader(http.StatusUnauthorized) }))
+	defer refused.Close()
+	count, err := s.Flush(t.Context(), func(agent string) (*client.API, error) {
+		if agent == "codex" {
+			return client.NewAPI(refused.URL, "vencido"), nil
+		}
+		return good(agent)
+	})
+	if st, _ := s.Status(); count != 1 || err == nil || calls != 1 || got.Load() != 1 || st.Pending != 2 {
+		t.Errorf("enviados %d, chamadas recusadas %d, %+v, %v", count, calls, st, err)
+	}
+}

@@ -56,8 +56,11 @@ func (r *AnchorReport) validate() error {
 		r.Snippet = ""
 	case anchor.Changed:
 		clean, _ := scrub.Text(withoutNUL(r.Snippet))
-		if n := len([]rune(clean)); n < 3 || n > anchor.MaxSnippet {
-			return &InputError{Message: "snippet precisa ter de 3 a 2000 caracteres"}
+		if strings.Contains(clean, "REDACTED") {
+			clean = "" // sem o trecho, "Ainda vale" tira a âncora em vez de guardar uma que nunca mais bateria
+		}
+		if n := len([]rune(clean)); (n > 0 && n < 3) || n > anchor.MaxSnippet {
+			return &InputError{Message: "snippet precisa ficar vazio ou ter de 3 a 2000 caracteres"}
 		}
 		r.Snippet = clean
 	default:

@@ -3,6 +3,7 @@ package extractor
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDictated(t *testing.T) {
@@ -91,6 +92,68 @@ func TestVerifyFindsMissingProof(t *testing.T) {
 		}
 		if got != c.want {
 			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+// A negação, a exceção ou o "só" do pedido precisam aparecer na regra, e a regra não pode inventar um deles.
+func TestDictatedKeepsTheLimits(t *testing.T) {
+	for name, c := range map[string]struct {
+		request, quote, title, body string
+		want                        bool
+	}{
+		"negação perdida":          {"cliente novo não pode parcelar em 12 vezes", "cliente novo não pode parcelar em 12 vezes", "Cliente novo parcela em 12 vezes", "Parcela em 12 vezes.", false},
+		"negação fora da citação":  {"cliente novo não pode parcelar em 12 vezes", "pode parcelar em 12 vezes", "Cliente novo parcela em 12 vezes", "Parcela em 12 vezes.", false},
+		"negação mantida":          {"cliente novo não pode parcelar em 12 vezes", "cliente novo não pode parcelar em 12 vezes", "Cliente novo não parcela em 12 vezes", "Proibido parcelar em 12 vezes.", true},
+		"negação inventada":        {"cliente novo parcela em 12 vezes", "cliente novo parcela em 12 vezes", "Cliente novo não parcela em 12 vezes", "Sem parcelar em 12 vezes.", false},
+		"exceção perdida":          {"todo cliente parcela em 12 vezes, exceto o novo", "todo cliente parcela em 12 vezes", "Todo cliente parcela em 12 vezes", "Parcela em 12 vezes.", false},
+		"restrição perdida":        {"só cliente ouro parcela em 12 vezes", "cliente ouro parcela em 12 vezes", "Cliente ouro parcela em 12 vezes", "Parcela em 12 vezes.", false},
+		"restrição em outra forma": {"só cliente ouro parcela em 12 vezes", "só cliente ouro parcela em 12 vezes", "Parcela em 12 vezes exclusiva do cliente ouro", "Parcela em 12 vezes.", true},
+		"só a partir de":           {"frete grátis agora só a partir de 350 reais", "frete grátis agora só a partir de 350 reais", "Frete grátis a partir de R$ 350", "Frete grátis a partir de R$ 350.", true},
+		"valor antigo negado":      {"a multa é de 5%, não 2%", "a multa é de 5%, não 2%", "Multa de 5%", "Multa de 5%.", true},
+		"negação em outra frase":   {"não mexe no layout. a multa é de 5%", "a multa é de 5%", "Multa de 5%", "Multa de 5%.", true},
+		"negação em outra linha":   {"- não mexe no layout\n- a multa é de 5%", "a multa é de 5%", "Multa de 5%", "Multa de 5%.", true},
+	} {
+		it := Item{Op: "ADD", Title: c.title, Body: c.body, Confidence: 0.9, Evidence: []Evidence{{SourceRequest, c.quote}}}
+		if got := it.Dictated(Episode{UserRequest: c.request}); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestDictatedNeedsTheModelToQuote(t *testing.T) {
+	raw := Item{Op: "ADD", Kind: "BUSINESS_RULE", TopicKey: "cobranca.multa", Scope: "project", Title: "Multa de 5%", Body: "Multa de 5%.", Confidence: 0.9}
+	e := Episode{UserRequest: "a multa é de 5%"}
+	kept, _ := Verify(Extraction{Items: []Item{raw}}, e)
+	if len(kept) != 1 || kept[0].Dictated(e) {
+		t.Errorf("prova achada pela conferência ativou a regra: %+v", kept)
+	}
+}
+
+func TestDictatedDate(t *testing.T) {
+	turn := time.Date(2026, 12, 31, 15, 0, 0, 0, time.Local)
+	for name, c := range map[string]struct {
+		said, from string
+		want       bool
+		since      time.Time
+	}{
+		"sem data no pedido": {"a multa é de 5%", "2024-05-01", true, turn},
+		"hoje":               {"a partir de hoje a multa é de 5%", "2026-12-31", true, turn},
+		"amanhã":             {"a partir de amanhã a multa é de 5%", "2027-01-01", true, time.Date(2027, 1, 1, 0, 0, 0, 0, time.Local)},
+		"dia e mês":          {"a multa é de 5% desde 03/11", "2026-11-03", true, time.Date(2026, 11, 3, 0, 0, 0, 0, time.Local)},
+		"mês trocado":        {"a multa é de 5% desde 03/11", "2026-03-11", false, time.Date(2026, 3, 11, 0, 0, 0, 0, time.Local)},
+		"por extenso":        {"a multa é de 5% desde 3 de novembro", "2026-11-03", true, time.Date(2026, 11, 3, 0, 0, 0, 0, time.Local)},
+		"conta do modelo":    {"a multa é de 5% a partir de segunda", "2027-01-04", false, time.Date(2027, 1, 4, 0, 0, 0, 0, time.Local)},
+	} {
+		raw := Item{Op: "ADD", Kind: "BUSINESS_RULE", TopicKey: "cobranca.multa", Scope: "project", Title: "Multa de 5%", Body: "Multa de 5%.",
+			Confidence: 0.9, ValidFrom: &c.from, Evidence: []Evidence{{SourceRequest, c.said}}}
+		e := Episode{UserRequest: c.said, OccurredAt: turn}
+		kept, dropped := Verify(Extraction{Items: []Item{raw}}, e)
+		if len(kept) != 1 {
+			t.Fatal(name, dropped)
+		}
+		if got := kept[0].Dictated(e); got != c.want || !kept[0].Since(turn).Equal(c.since) {
+			t.Errorf("%s: %v, desde %v", name, got, kept[0].Since(turn))
 		}
 	}
 }

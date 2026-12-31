@@ -68,7 +68,8 @@ type outcome int
 const (
 	sent    outcome = iota
 	later           // falha do servidor: só este episódio espera
-	halt            // rede, token ou limite: não adianta tentar os outros
+	halt            // rede: não adianta tentar os outros
+	blocked         // token recusado ou no limite: só os episódios deste agente esperam
 	refused         // o servidor recusou o conteúdo; repetir não muda nada
 )
 
@@ -82,6 +83,8 @@ func (s *Spool) Flush(ctx context.Context, sender Sender) (int, error) {
 		return 0, err
 	}
 	sessions := map[string]string{}
+	stopped := map[string]bool{}
+	var problems []error
 	count := 0
 	for _, onlyDue := range []bool{true, false} {
 		if !onlyDue && count == 0 {
@@ -99,7 +102,7 @@ func (s *Spool) Flush(ctx context.Context, sender Sender) (int, error) {
 				_ = s.move(name, "pending", "failed")
 				continue
 			}
-			if e.NextAt.After(s.now()) == onlyDue {
+			if stopped[e.Agent] || e.NextAt.After(s.now()) == onlyDue {
 				continue
 			}
 			if !s.claim(name) {
@@ -113,12 +116,13 @@ func (s *Spool) Flush(ctx context.Context, sender Sender) (int, error) {
 				target = "sent"
 			case refused:
 				e.LastError, target = sendErr.Error(), "failed"
+			case blocked:
+				e.LastError, stopped[e.Agent] = sendErr.Error(), true
+				problems = append(problems, fmt.Errorf("%s: %w", e.Agent, sendErr))
 			case later, halt:
 				e.LastError = sendErr.Error()
-				if !unauthorizedOrLimited(sendErr) {
-					e.NextAt = s.now().Add(wait(e.Attempts))
-					e.Attempts++
-				}
+				e.NextAt = s.now().Add(wait(e.Attempts))
+				e.Attempts++
 			}
 			if result != sent {
 				err = s.save("claimed", name, e)
@@ -127,11 +131,11 @@ func (s *Spool) Flush(ctx context.Context, sender Sender) (int, error) {
 				return count, err
 			}
 			if result == halt {
-				return count, sendErr
+				return count, errors.Join(append(problems, sendErr)...)
 			}
 		}
 	}
-	return count, s.prune()
+	return count, errors.Join(append(problems, s.prune())...)
 }
 
 // claim reserva o episódio para este processo. Sem isso, três agentes terminando juntos enviariam a mesma fila três vezes
@@ -187,18 +191,13 @@ func classify(err error) outcome {
 	switch {
 	case !errors.As(err, &status):
 		return halt
-	case unauthorizedOrLimited(err):
-		return halt
+	case status.Status == http.StatusUnauthorized || status.Status == http.StatusTooManyRequests:
+		return blocked
 	case status.Status >= 500 || status.Status == http.StatusNotFound || status.Status == http.StatusRequestTimeout:
 		return later // 404: a sessão expirou entre as duas chamadas, ou o endereço ainda não aponta para o servidor
 	default:
 		return refused
 	}
-}
-
-func unauthorizedOrLimited(err error) bool {
-	var status *client.StatusError
-	return errors.As(err, &status) && (status.Status == http.StatusUnauthorized || status.Status == http.StatusTooManyRequests)
 }
 
 func wait(attempts int) time.Duration {

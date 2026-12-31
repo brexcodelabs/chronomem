@@ -27,7 +27,7 @@ func (e toolError) Error() string { return string(e) }
 const (
 	errSession  = toolError("ctx desconhecido ou expirado. Chame mem_index com cwd.")
 	errNoCtx    = toolError("Informe ctx. Se não tiver, informe cwd com o diretório absoluto atual.")
-	errNoPath   = toolError("Esta pasta não está ligada a nenhum projeto. Peça ao usuário para rodar `chronomem link` nela e siga sem a memória.")
+	errNoPath   = toolError("Esta pasta não está ligada a nenhum projeto. Se ela fica dentro de um projeto, chame mem_index com a raiz do repositório atual. Senão, peça ao usuário para rodar `chronomem link` nela e siga sem a memória.")
 	errRef      = toolError("Item não encontrado neste projeto. Use mem_search para achar a ref certa.")
 	errTopic    = toolError("Assunto não encontrado neste projeto. Use mem_search e depois mem_timeline com a ref.")
 	errOneOf    = toolError("Informe ref ou topic, e só um dos dois.")

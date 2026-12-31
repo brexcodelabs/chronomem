@@ -91,6 +91,9 @@ func purgeEpisode(ctx context.Context, conn *pgx.Conn, id string, confirm bool, 
 			fmt.Fprintf(out, "[%d] tem outra prova e fica. Leia o texto: se ele repete o segredo, retire no painel e apague também os outros episódios dele\n", item.Ref)
 		}
 	}
+	for _, item := range report.Orphans {
+		fmt.Fprintf(out, "[%d] tinha sido trocado por um item apagado e fica sem valor atual: %s. Dite de novo o valor que vale hoje\n", item.Ref, item.Title)
+	}
 	if !confirm {
 		fmt.Fprintln(out, "Nada foi apagado. Para apagar, repita com --confirm antes do id.")
 		return nil
@@ -101,7 +104,9 @@ func purgeEpisode(ctx context.Context, conn *pgx.Conn, id string, confirm bool, 
    systemctl start chronomem-backup
    restic snapshots --tag chronomem
    restic forget --prune ID [ID ...]
-3. Na máquina do agente, apague ~/.local/state/chronomem/spool/sent e ~/.local/state/chronomem/blobs.
+3. Na máquina do agente, com os agentes fechados, apague as cópias locais:
+   rm -rf ~/.local/state/chronomem/{blobs,turns,index,anchors,roots,spool}
+   Isso também descarta turnos que ainda não foram enviados; confira antes com chronomem spool.
 `, report.IngestedAt.Local().Format("02/01/2006 15:04"))
 	return nil
 }

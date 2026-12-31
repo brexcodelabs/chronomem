@@ -63,10 +63,12 @@ func (s *Store) StartSession(ctx context.Context, id Identity, nativeID string, 
 }
 
 // SessionForPath abre a sessão de quem só tem o caminho. Não cria projeto: quem chama é o modelo, por uma tool de leitura.
+// Aqui ninguém sabe se a pasta é um repositório próprio, então uma pasta de cima ligada automaticamente não serve: poderia
+// entregar as regras de outro cliente.
 func (s *Store) SessionForPath(ctx context.Context, id Identity, cwd string) (Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	place, err := byPath(ctx, s.pool, id.MachineID, cwd, "")
+	place, err := byPath(ctx, s.pool, id.MachineID, cwd, cwd)
 	if err != nil {
 		return Session{}, err
 	}

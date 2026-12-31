@@ -433,7 +433,7 @@ func TestToolsEndToEnd(t *testing.T) {
 		t.Errorf("cacheScope = %q", tools.CacheScope)
 	}
 
-	index, problem := call(t, mc, "mem_index", map[string]any{"cwd": "/work/loja/src"})
+	index, problem := call(t, mc, "mem_index", map[string]any{"cwd": "/work/loja"})
 	if problem != "" {
 		t.Fatal(problem)
 	}
@@ -495,6 +495,7 @@ func TestToolsEndToEnd(t *testing.T) {
 		"sem ctx nem cwd":     {"mem_index", map[string]any{}, "Informe ctx"},
 		"pasta desconhecida":  {"mem_index", map[string]any{"cwd": "/outra/pasta"}, "chronomem link"},
 		"ctx inventado":       {"mem_search", map[string]any{"ctx": "cx_aaaaaaaaaaaaaaaa", "query": "multa"}, "Chame mem_index com cwd"},
+		"pasta de dentro":     {"mem_index", map[string]any{"cwd": "/work/loja/src"}, "raiz do repositório"},
 		"ref e topic juntos":  {"mem_timeline", map[string]any{"ctx": ctx, "ref": 1, "topic": "x"}, "só um dos dois"},
 		"assunto inexistente": {"mem_timeline", map[string]any{"ctx": ctx, "topic": "nada"}, "Assunto não encontrado"},
 		"ref inexistente":     {"mem_evidence", map[string]any{"ctx": ctx, "ref": 500}, "Item não encontrado"},
@@ -522,13 +523,23 @@ func TestIndexNotModified(t *testing.T) {
 	f := start(t)
 	token := f.token(t, "maquina-a", "claude_code")
 	boot := f.session(t, token, "s1", "/work/loja", nil)
-	cached := map[string]any{"epoch": boot["epoch"], "project_id": boot["project_id"], "module_id": boot["module_id"]}
+	cached := map[string]any{"epoch": boot["epoch"], "project_id": boot["project_id"], "module_id": boot["module_id"], "copied_at": time.Now()}
 	if same := f.session(t, token, "s1", "/work/loja", cached); same["index"] != nil {
 		t.Error("índice reenviado sem mudança")
 	}
 	f.rule(t, boot["project_id"].(string), "prazo", "Prazo de 5 dias", "O prazo é de 5 dias.", "2026-01-01")
 	if changed := f.session(t, token, "s1", "/work/loja", cached); changed["index"] == nil {
 		t.Error("índice novo não foi enviado")
+	}
+
+	// Uma regra com data marcada começa a valer sem gravação nova: o epoch é o mesmo, mas a cópia antiga não serve mais.
+	now := f.session(t, token, "s1", "/work/loja", nil)
+	for age, sent := range map[time.Duration]bool{time.Hour: false, 48 * time.Hour: true} {
+		f.scalar(t, `UPDATE memory_items SET valid_during = tstzrange(now() - interval '24 hours', NULL) RETURNING id::text`)
+		known := map[string]any{"epoch": now["epoch"], "project_id": now["project_id"], "module_id": now["module_id"], "copied_at": time.Now().Add(-age)}
+		if got := f.session(t, token, "s1", "/work/loja", known); (got["index"] != nil) != sent {
+			t.Errorf("cópia de %v: índice enviado = %v", age, got["index"] != nil)
+		}
 	}
 }
 
@@ -639,7 +650,7 @@ func TestAnchors(t *testing.T) {
 	if len(list) != 1 || list[0].(map[string]any)["path"] != "src/multa.ts" || list[0].(map[string]any)["mine"] != false {
 		t.Fatalf("âncoras = %v", fresh["anchors"])
 	}
-	known := map[string]any{"epoch": fresh["epoch"], "project_id": fresh["project_id"], "module_id": fresh["module_id"]}
+	known := map[string]any{"epoch": fresh["epoch"], "project_id": fresh["project_id"], "module_id": fresh["module_id"], "copied_at": time.Now()}
 	if same := f.session(t, token, "s1", "/work/loja", known); same["anchors"] != nil {
 		t.Error("índice igual não precisa mandar as âncoras de novo")
 	}
@@ -657,7 +668,7 @@ func TestAnchors(t *testing.T) {
 	}
 	for name, change := range map[string]map[string]any{
 		"estado inventado": {"state": "aprovada"}, "id inventado": {"id": "x"}, "caminho absoluto": {"path": "/etc/passwd"},
-		"sobe de pasta": {"path": "../outro/a.ts"}, "caminho vazio": {"path": ""}, "sem trecho": {"snippet": ""}, "byte zero": {"path": "a\x00b"},
+		"sobe de pasta": {"path": "../outro/a.ts"}, "caminho vazio": {"path": ""}, "trecho curto": {"snippet": "a"}, "byte zero": {"path": "a\x00b"},
 		"trecho enorme": {"snippet": strings.Repeat("a b ", 1000)},
 	} {
 		if status := send(boot["ctx"], change); status != http.StatusUnprocessableEntity {
@@ -670,7 +681,10 @@ func TestAnchors(t *testing.T) {
 	if status := send(other["ctx"], nil); status != http.StatusNoContent || state() != "ok src/multa.ts -" {
 		t.Errorf("outro projeto mudou a âncora: %d %s", status, state())
 	}
-	if status := send(boot["ctx"], nil); status != http.StatusNoContent || state() != "changed src/multa.ts taxa = 5 [REDACTED:aws_key_id]" {
+	if status := send(boot["ctx"], nil); status != http.StatusNoContent || state() != "changed src/multa.ts -" {
+		t.Errorf("trecho com segredo = %d %s", status, state())
+	}
+	if status := send(boot["ctx"], map[string]any{"snippet": "taxa = 5"}); status != http.StatusNoContent || state() != "changed src/multa.ts taxa = 5" {
 		t.Errorf("mudança = %d %s", status, state())
 	}
 	index, _ := json.Marshal(f.session(t, token, "s1", "/work/loja", known)["index"])

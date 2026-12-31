@@ -69,7 +69,7 @@
       {{range .Drift}}
       <dl class="change code">
         <div class="before"><dt>Antes, em {{.Path}}</dt><dd>{{.Was}}</dd></div>
-        <div class="after"><dt>Agora</dt><dd>{{with .Now}}{{.}}{{else}}O trecho não existe mais.{{end}}</dd></div>
+        <div class="after"><dt>Agora</dt><dd>{{with .Now}}{{.}}{{else}}O trecho não existe mais, ou contém um segredo que não foi enviado.{{end}}</dd></div>
       </dl>
       {{end}}
       <form class="actions" method="post" action="/review/items/{{.ID}}/reanchor">
@@ -87,7 +87,7 @@
     <p>Entraram valendo nos últimos 7 dias, sem passar pela aprovação. Confira se o texto diz o que você quis dizer.</p>
     {{range .Recent}}
     <article aria-labelledby="r{{.ID}}">
-      <p class="meta">{{.Project}}{{with .Module}} / {{.}}{{end}} · {{label .Kind}} · {{.Topic}} · desde {{day .ValidFrom}}</p>
+      <p class="meta">{{.Project}}{{with .Module}} / {{.}}{{end}} · {{label .Kind}} · {{.Topic}} · {{if .Scheduled}}a partir de{{else}}desde{{end}} {{day .ValidFrom}}</p>
       <h3 id="r{{.ID}}">[{{.Ref}}] {{.Title}}</h3>
       <p>{{.Body}}</p>
       {{with .Said}}<ul class="quotes"><li><blockquote>{{.}}</blockquote><span class="meta">o seu pedido</span></li></ul>{{end}}
@@ -113,18 +113,26 @@
     {{end}}
   </section>
 
+  {{if .Scheduled}}
+  <section aria-labelledby="scheduled">
+    <h2 id="scheduled">Com data para começar <span class="count">{{len .Scheduled}}</span></h2>
+    {{range .Scheduled}}{{template "item" .}}{{end}}
+  </section>
+  {{end}}
+
   <section aria-labelledby="active">
     <h2 id="active">Memória atual <span class="count">{{len .Active}}</span></h2>
-    {{range .Active}}
-    <details>
-      <summary>[{{.Ref}}] {{.Title}}{{if not .Approved}} <span class="tag">não revisado</span>{{end}}{{if .NeedsReview}} <span class="tag">em dúvida</span>{{end}}</summary>
-      <p class="meta">{{.Project}}{{with .Module}} / {{.}}{{end}} · {{label .Kind}} · {{.Topic}} · desde {{day .ValidFrom}}</p>
-      <p id="a{{.ID}}">{{.Body}}</p>
-      <form method="post" action="/review/items/{{.ID}}/retract"><button class="danger" aria-describedby="a{{.ID}}">Retirar da memória</button></form>
-    </details>
-    {{else}}<p>A memória está vazia.</p>{{end}}
+    {{range .Active}}{{template "item" .}}{{else}}<p>A memória está vazia.</p>{{end}}
   </section>
 </main>
 {{end}}
 </body>
 </html>
+{{define "item"}}
+    <details>
+      <summary>[{{.Ref}}] {{.Title}}{{if not .Approved}} <span class="tag">não revisado</span>{{end}}{{if .NeedsReview}} <span class="tag">em dúvida</span>{{end}}</summary>
+      <p class="meta">{{.Project}}{{with .Module}} / {{.}}{{end}} · {{label .Kind}} · {{.Topic}} · {{if .Scheduled}}a partir de{{else}}desde{{end}} {{day .ValidFrom}}{{with .Until}} até {{day .}}{{end}}</p>
+      <p id="a{{.ID}}">{{.Body}}</p>
+      <form method="post" action="/review/items/{{.ID}}/retract"><button class="danger" aria-describedby="a{{.ID}}">Retirar da memória</button></form>
+    </details>
+{{end}}

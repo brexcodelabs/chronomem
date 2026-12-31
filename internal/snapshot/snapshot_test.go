@@ -112,7 +112,6 @@ func TestSameSizeAndTimeIsDetected(t *testing.T) {
 
 func TestPartialScanContinuesLater(t *testing.T) {
 	root, s := t.TempDir(), NewStore(t.TempDir())
-	write(t, root, ".git/HEAD", "")
 	if out, err := exec.Command("git", "-C", root, "init", "-q").CombinedOutput(); err != nil {
 		t.Skipf("sem git: %s", out)
 	}
@@ -151,6 +150,24 @@ func TestGitignoreIsRespected(t *testing.T) {
 	m := scan(t, s, root, nil)
 	if _, ok := m.Files["ação.txt"]; !ok || len(m.Files) != 2 {
 		t.Errorf("arquivos = %v", sortedKeys(m.Files))
+	}
+}
+
+func TestGitignoreOfTheParentRepository(t *testing.T) {
+	root, s := t.TempDir(), NewStore(t.TempDir())
+	if out, err := exec.Command("git", "-C", root, "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("sem git: %s", out)
+	}
+	write(t, root, ".gitignore", "*.segredo\n")
+	write(t, root, "sub/chave.segredo", "x")
+	write(t, root, "sub/a.txt", "x")
+	m := scan(t, s, filepath.Join(root, "sub"), nil)
+	if _, ok := m.Files["a.txt"]; !ok || len(m.Files) != 1 {
+		t.Errorf("arquivos = %v", sortedKeys(m.Files))
+	}
+	write(t, root, ".git/HEAD", "estragado")
+	if m, err := s.Scan(t.Context(), filepath.Join(root, "sub"), nil); err == nil {
+		t.Errorf("sem o Git, leu a pasta sem o .gitignore: %v", sortedKeys(m.Files))
 	}
 }
 

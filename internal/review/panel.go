@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"html/template"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +24,8 @@ const (
 	sessionTTL      = 15 * time.Minute
 	attemptsPerHour = 20
 	attemptsBurst   = 5
+	totalFactor     = 10 // o limite de todos os endereços juntos
+	maxClients      = 10_000
 	cookieName      = "__Host-chronomem-review"
 	maxForm         = 16 << 10
 	home            = "/review"
@@ -73,14 +77,13 @@ type Panel struct {
 
 	mu       sync.Mutex
 	sessions map[[sha256.Size]byte]time.Time
-	attempts float64
-	attempt  time.Time
+	attempts map[string]bucket // por endereço; a chave vazia é o total
 }
 
 // New monta o painel. origin é o endereço público, a única origem aceita nos formulários.
 func New(st *store.Store, key *Key, origin string, paused func() string, log *slog.Logger) (http.Handler, error) {
 	p := &Panel{store: st, key: key, paused: paused, log: log, now: time.Now,
-		sessions: map[[sha256.Size]byte]time.Time{}, attempts: attemptsBurst, attempt: time.Now()}
+		sessions: map[[sha256.Size]byte]time.Time{}, attempts: map[string]bucket{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /review", p.list)
 	mux.HandleFunc("GET /review/style.css", p.style)
@@ -134,6 +137,7 @@ type page struct {
 	Queue     store.QueueStatus
 	Proposals []store.Proposal
 	Active    []store.ActiveItem
+	Scheduled []store.ActiveItem // aprovados, mas ainda sem valer
 	Drifted   []store.ActiveItem // os de Active cujo código mudou
 	Recent    []store.ActiveItem // os de Active que entraram sozinhos, ditados no pedido
 }
@@ -174,10 +178,16 @@ func (p *Panel) load(ctx context.Context) (page, error) {
 	if data.Proposals, err = p.store.Proposals(ctx); err != nil {
 		return page{}, err
 	}
-	if data.Active, err = p.store.ActiveItems(ctx); err != nil {
+	items, err := p.store.ActiveItems(ctx)
+	if err != nil {
 		return page{}, err
 	}
-	for _, item := range data.Active {
+	for _, item := range items {
+		if item.Scheduled {
+			data.Scheduled = append(data.Scheduled, item)
+		} else {
+			data.Active = append(data.Active, item)
+		}
 		if len(item.Drift) > 0 {
 			data.Drifted = append(data.Drifted, item)
 		}
@@ -189,7 +199,8 @@ func (p *Panel) load(ctx context.Context) (page, error) {
 }
 
 func (p *Panel) login(w http.ResponseWriter, r *http.Request) {
-	if !p.allowAttempt() {
+	client := clientAddress(r)
+	if !p.allowAttempt(client) {
 		w.Header().Set("Retry-After", "180")
 		p.render(w, r, http.StatusTooManyRequests, page{Error: "Muitas tentativas. Espere 3 minutos e tente de novo."})
 		return
@@ -214,25 +225,67 @@ func (p *Panel) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	p.sessions[sha256.Sum256([]byte(token))] = now.Add(sessionTTL)
-	p.attempts = attemptsBurst
+	delete(p.attempts, client)
 	p.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", MaxAge: int(sessionTTL.Seconds()),
 		Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	http.Redirect(w, r, home, http.StatusSeeOther)
 }
 
-// allowAttempt limita o total, não por endereço: atrás do túnel, todo mundo parece vir do mesmo lugar.
-func (p *Panel) allowAttempt() bool {
+type bucket struct {
+	left float64
+	at   time.Time
+}
+
+// clientAddress separa quem tenta entrar. Atrás do túnel, só o Cloudflare sabe o endereço de verdade. Quem fala direto com o
+// servidor pode inventar o cabeçalho, e por isso também existe um limite para o total.
+func clientAddress(r *http.Request) string {
+	raw := r.Header.Get("CF-Connecting-IP")
+	if raw == "" {
+		raw, _, _ = net.SplitHostPort(r.RemoteAddr) // sem porta, addr fica inválido abaixo
+	}
+	addr, err := netip.ParseAddr(raw)
+	if err != nil {
+		return "desconhecido"
+	}
+	if addr = addr.Unmap(); addr.Is6() {
+		if block, err := addr.WithZone("").Prefix(64); err == nil { // uma casa recebe um /64 inteiro
+			return block.String()
+		}
+	}
+	return addr.String()
+}
+
+func (p *Panel) allowAttempt(client string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
-	p.attempts = min(attemptsBurst, p.attempts+now.Sub(p.attempt).Hours()*attemptsPerHour)
-	p.attempt = now
-	if p.attempts < 1 {
-		return false
+	take := func(key string, factor float64) bool {
+		b, ok := p.attempts[key]
+		if !ok {
+			b = bucket{attemptsBurst * factor, now}
+		}
+		b.left = min(attemptsBurst*factor, b.left+now.Sub(b.at).Hours()*attemptsPerHour*factor)
+		b.at = now
+		allowed := b.left >= 1
+		if allowed {
+			b.left--
+		}
+		p.attempts[key] = b
+		return allowed
 	}
-	p.attempts--
-	return true
+	if len(p.attempts) >= maxClients {
+		for key, b := range p.attempts {
+			if key != "" && now.Sub(b.at) > time.Hour {
+				delete(p.attempts, key)
+			}
+		}
+	}
+	if _, ok := p.attempts[client]; !ok && len(p.attempts) >= maxClients {
+		client = "desconhecido" // cabeçalho inventado a cada pedido não pode encher a memória
+	}
+	// O endereço vem antes: quem já esgotou o próprio limite não gasta o dos outros.
+	return take(client, 1) && take("", totalFactor)
 }
 
 func (p *Panel) authenticated(r *http.Request) bool {
