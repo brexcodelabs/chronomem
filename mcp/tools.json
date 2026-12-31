@@ -820,7 +820,7 @@
   {
     "name": "mem_record_episode",
     "title": "Registrar uma decisão",
-    "description": "Opcional: a captura já é automática pelos hooks. Use só para registrar uma decisão tomada em conversa que não gerou mudança em arquivo. Entra em revisão humana; não vira regra sozinha.",
+    "description": "Opcional: a captura já é automática pelos hooks. Não use para regra ou decisão que o usuário escreveu no pedido: o hook a registra no fim do turno, e ela vale na hora. Use só para decisão tomada em conversa que não está escrita em nenhum pedido nem gerou mudança em arquivo; essa entra em revisão humana.",
     "inputSchema": {
       "type": "object",
       "properties": {

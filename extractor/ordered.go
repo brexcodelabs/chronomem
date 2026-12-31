@@ -41,12 +41,13 @@ func (it Item) Ordered(e Episode) (Item, bool) {
 	maps.Copy(known, withUnits(line))
 	maps.Copy(known, spokenNumbers(request))
 	maps.Copy(known, withUnits(it.Title)) // a linha já provou pelo menos um; os outros são conferidos abaixo
-	for n := range numberSet(it.Title) {
+	dated := it.withoutStart(e.OccurredAt)
+	for n := range numberSet(dated.Title) {
 		if !provenBy(n, it.Title, withUnits(line)) && !numberSet(target.Title + " " + target.Body)[n] && !spokenNumbers(request)[n] {
 			return original, false
 		}
 	}
-	for n := range numberSet(it.Body) {
+	for n := range numberSet(dated.Body) {
 		if !known[n] {
 			return original, false
 		}

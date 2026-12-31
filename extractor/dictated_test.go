@@ -46,6 +46,8 @@ func TestDictated(t *testing.T) {
 		"nome curto não dito":          {"SUPERSEDE", "Validação da API usa Zod", "A validação da API usa Zod.", "arruma a validação da api", SourceRequest, "Validação da API usa Yup", 0.9, false},
 		"volta ao que era":             {"SUPERSEDE", "Só administrador pode excluir cliente", "Somente administrador contém a permissão de excluir.", "deu problema: volta a regra, só o administrador pode excluir cliente", SourceRequest, "Administrador e atendente podem excluir cliente", 0.9, true},
 		"desfaça":                      {"CONTRADICTS", "Pedido espera pagamento por 5 dias", "Espera 5 dias.", "desfaça a mudança: o pedido espera o pagamento por 5 dias, como antes", SourceRequest, "Pedido espera pagamento por 2 dias", 0.8, true},
+		"data de hoje no corpo":        {"ADD", "Multa por atraso de 2%", "A multa por atraso é de 2%. O valor passa a valer a partir de 31/12/2026.", "a partir de agora, a multa por atraso é de 2%", SourceRequest, "", 0.9, true},
+		"data inventada no corpo":      {"ADD", "Multa por atraso de 2%", "A multa por atraso é de 2%, desde 30/11/2026.", "a partir de agora, a multa por atraso é de 2%", SourceRequest, "", 0.9, false},
 		"cai para":                     {"CONTRADICTS", "Retenção de 10% da entrada na desistência", "Retenção de 10%.", "a retenção da entrada na desistência cai para 10%", SourceRequest, "Retenção de 20% da entrada na desistência do comprador", 0.9, true},
 		"cai sem mudança":              {"CONTRADICTS", "Conexão refeita 3 vezes", "Refaz 3 vezes.", "quando a conexão cai refaz 3 vezes", SourceRequest, "Conexão refeita 5 vezes", 0.9, false},
 		"alguém pediu":                 {"CONTRADICTS", "Professor lança faltas até 4 dias após a aula", "Até 4 dias.", "a secretaria pediu 4 dias depois da aula", SourceRequest, "Professor lança faltas até 7 dias após a aula", 0.8, true},
@@ -53,7 +55,7 @@ func TestDictated(t *testing.T) {
 		"mesmo prazo de outro produto": {"SUPERSEDE", "Devolução de contrabaixo em até 25 dias", "Até 25 dias.", "a devolução de contrabaixo é aceita até 25 dias depois da compra", SourceRequest, "Devolução de violão em até 25 dias", 0.9, false},
 	} {
 		it := Item{Op: c.op, Title: c.title, Body: c.body, Confidence: c.confidence, Evidence: []Evidence{{Source: c.source, Quote: c.said}}}
-		e := Episode{UserRequest: c.said}
+		e := Episode{UserRequest: c.said, OccurredAt: time.Date(2026, 12, 31, 10, 33, 0, 0, time.Local)}
 		if c.old != "" {
 			fact.Title = c.old
 			e.ActiveFacts, it.TargetRef = []ActiveFact{fact}, &ref
@@ -64,8 +66,11 @@ func TestDictated(t *testing.T) {
 	}
 	for said, want := range map[string]bool{"o prazo é de 15 dias": true, "o prazo agora é de 15 dias": false} {
 		doubtful := Item{Op: "ADD", Doubtful: true, Title: "Prazo de 15 dias", Body: "Prazo de 15 dias.", Confidence: 0.9, Evidence: []Evidence{{SourceRequest, said}}}
-		if got := doubtful.Dictated(Episode{}); got != want {
+		if got := doubtful.Dictated(Episode{ActiveFacts: []ActiveFact{{Ref: 3, Title: "Entrega em 9 dias", Body: "Entrega em 9 dias."}}}); got != want {
 			t.Errorf("alvo que não existe, %q: %v", said, got)
+		}
+		if !doubtful.Dictated(Episode{}) {
+			t.Errorf("com a memória vazia não há valor antigo a trocar: %q", said)
 		}
 	}
 }

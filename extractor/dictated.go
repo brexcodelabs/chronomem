@@ -1,6 +1,7 @@
 package extractor
 
 import (
+	"fmt"
 	"maps"
 	"math"
 	"regexp"
@@ -34,6 +35,7 @@ func (it Item) Dictated(e Episode) bool {
 	if it.Op == "CONFIRM" || it.Unquoted || it.Confidence < dictatedConfidence {
 		return false
 	}
+	it = it.withoutStart(e.OccurredAt)
 	said, context := it.said(), it.context(e.UserRequest)
 	var target *ActiveFact
 	plain := plainText(context)
@@ -41,7 +43,7 @@ func (it Item) Dictated(e Episode) bool {
 		return false // pergunta e palpite não são ordem
 	}
 	// O modelo falou em troca sem apontar o quê. Se o pedido também fala, existe um valor antigo que ninguém achou.
-	if it.Doubtful && changeWords.MatchString(plain) {
+	if it.Doubtful && len(e.ActiveFacts) > 0 && changeWords.MatchString(plain) {
 		return false
 	}
 	if it.TargetRef != nil {
@@ -209,6 +211,23 @@ func (it Item) date(occurred time.Time) (time.Time, bool) {
 
 func sameDay(a, b time.Time) bool {
 	return a.Local().Format(time.DateOnly) == b.Local().Format(time.DateOnly)
+}
+
+// withoutStart tira do texto a data em que o fato começa a valer. "A partir de agora é 2%" vira "2%, a partir de 31/12/2026", e os
+// números da data faziam a regra ditada esperar. A data em si é conferida por saidDate.
+func (it Item) withoutStart(occurred time.Time) Item {
+	at := it.Since(occurred).Local()
+	date := regexp.MustCompile(fmt.Sprintf(`(?i)\b(%s|0?%d/0?%d(/%d|/%02d)?|0?%dº? de %s( de %d)?)\b`, at.Format(time.DateOnly),
+		at.Day(), at.Month(), at.Year(), at.Year()%100, at.Day(), strings.Replace(months[at.Month()-1], "marco", "mar[cç]o", 1), at.Year()))
+	it.Title, it.Body = date.ReplaceAllString(it.Title, " "), date.ReplaceAllString(it.Body, " ")
+	return it
+}
+
+// Repeats diz se o item só repete um fato gravado: mesmo assunto e nenhum número diferente.
+func (it Item) Repeats(title, body string, occurred time.Time) bool {
+	it = it.withoutStart(occurred)
+	own, known := numberSet(it.Title), numberSet(title)
+	return len(own) > 0 && maps.Equal(own, known) && !missing(numberSet(it.Body), numberSet(title+" "+body)) && it.SameSubject(title)
 }
 
 // saidDate confere a data do modelo com as palavras do pedido. "Semana que vem" depende de conta: quem confirma é a pessoa.

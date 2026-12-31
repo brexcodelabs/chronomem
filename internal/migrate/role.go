@@ -13,7 +13,7 @@ var writable = []string{"machines", "api_tokens", "projects", "project_modules",
 
 // A memória só muda por estas funções, que aplicam a quarentena com as permissões do dono.
 var callable = []string{"propose_item", "confirm_item", "add_evidence", "approve_item", "close_pending", "expire_pending", "retract_item",
-	"add_anchor", "report_anchor", "reanchor_item", "accept_dictated", "undo_dictated"}
+	"add_anchor", "report_anchor", "reanchor_item", "accept_dictated", "undo_dictated", "absorb_claims"}
 
 // EnsureAppRole cria ou atualiza o papel do servidor, sem DDL, e reaplica as permissões. Pode rodar quantas vezes for preciso,
 // inclusive depois de restaurar uma cópia: papéis não fazem parte do dump.
