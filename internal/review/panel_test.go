@@ -1,7 +1,6 @@
 package review
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -206,7 +205,7 @@ func TestPanel(t *testing.T) {
 
 func TestLoginLimitAndSessionExpiry(t *testing.T) {
 	now := time.Now()
-	p := &Panel{now: func() time.Time { return now }, sessions: map[[sha256.Size]byte]time.Time{sha256.Sum256([]byte("x")): now.Add(sessionTTL)}, attempts: map[string]bucket{}}
+	p := &Panel{now: func() time.Time { return now }, attempts: map[string]bucket{}}
 	for range attemptsBurst {
 		if !p.allowAttempt("a") {
 			t.Fatal("bloqueou cedo demais")
@@ -228,13 +227,49 @@ func TestLoginLimitAndSessionExpiry(t *testing.T) {
 	if !blocked {
 		t.Error("trocar de endereço a cada tentativa escapou do limite total")
 	}
-	r := httptest.NewRequest(http.MethodGet, "/review", nil)
-	r.AddCookie(&http.Cookie{Name: cookieName, Value: "x"})
-	if !p.authenticated(r) {
-		t.Error("a sessão venceu cedo demais")
+}
+
+func TestSessionLastsAcrossRestart(t *testing.T) {
+	f, k, b := openPanel(t)
+	login := url.Values{"password": {password}, "code": {k.code(uint64(time.Now().Unix()) / totpStep)}}
+	if code, body := b.post(t, "/review/login", login, b.url); code != http.StatusOK || !strings.Contains(body, "Sair") {
+		t.Fatalf("entrar = %d", code)
 	}
-	if now = now.Add(sessionTTL); p.authenticated(r) {
+	address, err := url.Parse(b.url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/review", nil)
+	for _, cookie := range b.Jar.Cookies(address) {
+		r.AddCookie(cookie)
+	}
+	raw := r.Cookies()[0].Value
+	if got := f.Text(t, `SELECT count(*)::text FROM review_sessions WHERE position(convert_to($1, 'UTF8') IN token_mac) > 0`, raw); got != "0" {
+		t.Error("o token da sessão foi parar no banco")
+	}
+
+	valid := func(key *Key, at time.Time) bool {
+		t.Helper()
+		// Um painel novo, sem nada em memória, é o que existe depois de atualizar o servidor.
+		ok, err := (&Panel{store: f.Store, key: key, now: func() time.Time { return at }}).authenticated(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	now := time.Now()
+	if !valid(k, now) || !valid(k, now.Add(sessionTTL-time.Hour)) {
+		t.Error("a sessão não durou")
+	}
+	if valid(k, now.Add(sessionTTL)) {
 		t.Error("a sessão não venceu")
+	}
+	if valid(newKey(t), now) {
+		t.Error("trocar a senha não encerrou a sessão")
+	}
+	b.post(t, "/review/logout", nil, b.url)
+	if valid(k, now) {
+		t.Error("sair não encerrou a sessão no servidor")
 	}
 }
 

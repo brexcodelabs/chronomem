@@ -107,7 +107,7 @@ Com as duas variáveis preenchidas, o servidor não sobe. No Dokploy, `dokploy-c
 
 Acima de US$ 0,50 em 24 horas, a extração para e avisa no painel.
 
-As propostas ficam em `https://mem.exemplo.com/review`, com senha e código do celular. A sessão dura 15 minutos.
+As propostas ficam em `https://mem.exemplo.com/review`, com senha e código do celular. A sessão dura 30 dias em cada navegador, mesmo com atualização do servidor. Criar outra `review_key` encerra todas.
 
 | Proposta | O que acontece |
 |---|---|

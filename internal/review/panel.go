@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -21,7 +20,7 @@ import (
 )
 
 const (
-	sessionTTL      = 15 * time.Minute
+	sessionTTL      = 30 * 24 * time.Hour
 	attemptsPerHour = 20
 	attemptsBurst   = 5
 	totalFactor     = 10 // o limite de todos os endereços juntos
@@ -76,14 +75,13 @@ type Panel struct {
 	now    func() time.Time
 
 	mu       sync.Mutex
-	sessions map[[sha256.Size]byte]time.Time
 	attempts map[string]bucket // por endereço; a chave vazia é o total
 }
 
 // New monta o painel. origin é o endereço público, a única origem aceita nos formulários.
 func New(st *store.Store, key *Key, origin string, paused func() string, log *slog.Logger) (http.Handler, error) {
 	p := &Panel{store: st, key: key, paused: paused, log: log, now: time.Now,
-		sessions: map[[sha256.Size]byte]time.Time{}, attempts: map[string]bucket{}}
+		attempts: map[string]bucket{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /review", p.list)
 	mux.HandleFunc("GET /review/style.css", p.style)
@@ -155,7 +153,13 @@ func (p *Panel) render(w http.ResponseWriter, r *http.Request, status int, data 
 }
 
 func (p *Panel) list(w http.ResponseWriter, r *http.Request) {
-	if !p.authenticated(r) {
+	in, err := p.authenticated(r)
+	if err != nil {
+		p.log.ErrorContext(r.Context(), "conferir sessão", "erro", err)
+		http.Error(w, "falha ao ler o banco", http.StatusInternalServerError)
+		return
+	}
+	if !in {
 		p.render(w, r, http.StatusOK, page{})
 		return
 	}
@@ -217,14 +221,12 @@ func (p *Panel) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := rand.Text()
-	p.mu.Lock()
-	now := p.now()
-	for id, expires := range p.sessions {
-		if now.After(expires) {
-			delete(p.sessions, id)
-		}
+	if err := p.store.CreateReviewSession(r.Context(), p.key.sessionMAC(token), p.now().Add(sessionTTL)); err != nil {
+		p.log.ErrorContext(r.Context(), "entrar no painel", "erro", err)
+		http.Error(w, "falha interna", http.StatusInternalServerError)
+		return
 	}
-	p.sessions[sha256.Sum256([]byte(token))] = now.Add(sessionTTL)
+	p.mu.Lock()
 	delete(p.attempts, client)
 	p.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", MaxAge: int(sessionTTL.Seconds()),
@@ -288,21 +290,21 @@ func (p *Panel) allowAttempt(client string) bool {
 	return take(client, 1) && take("", totalFactor)
 }
 
-func (p *Panel) authenticated(r *http.Request) bool {
+func (p *Panel) authenticated(r *http.Request) (bool, error) {
 	cookie, err := r.Cookie(cookieName)
 	if err != nil {
-		return false
+		return false, nil
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.now().Before(p.sessions[sha256.Sum256([]byte(cookie.Value))])
+	return p.store.ReviewSessionValid(r.Context(), p.key.sessionMAC(cookie.Value), p.now())
 }
 
 func (p *Panel) logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(cookieName); err == nil {
-		p.mu.Lock()
-		delete(p.sessions, sha256.Sum256([]byte(cookie.Value)))
-		p.mu.Unlock()
+		if err := p.store.EndReviewSession(r.Context(), p.key.sessionMAC(cookie.Value)); err != nil {
+			p.log.ErrorContext(r.Context(), "sair do painel", "erro", err)
+			http.Error(w, "falha ao sair; a sessão continua aberta", http.StatusInternalServerError)
+			return
+		}
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	http.Redirect(w, r, home, http.StatusSeeOther)
@@ -324,7 +326,13 @@ func (p *Panel) approve(r *http.Request) error {
 
 func (p *Panel) act(done string, do func(*http.Request) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !p.authenticated(r) {
+		in, err := p.authenticated(r)
+		if err != nil {
+			p.log.ErrorContext(r.Context(), "conferir sessão", "erro", err)
+			http.Error(w, "falha ao ler o banco; nada foi alterado", http.StatusInternalServerError)
+			return
+		}
+		if !in {
 			p.render(w, r, http.StatusForbidden, page{Error: "A sessão terminou. Entre de novo; nada foi alterado."})
 			return
 		}
