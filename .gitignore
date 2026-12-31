@@ -3,3 +3,4 @@
 /deploy/secrets/
 .env*
 *.dump
+eval/staleness/out/

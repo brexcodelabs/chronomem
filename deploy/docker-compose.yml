@@ -50,8 +50,32 @@ services:
       driver: json-file
       options: { max-size: 10m, max-file: "5" }
 
+  # Roda à mão, antes de subir uma versão nova: docker compose run --rm migrate
+  migrate:
+    image: &image chronomem:${CHRONOMEM_VERSION:?defina a versão}
+    build: &build
+      context: ..
+      args: { VERSION: "${CHRONOMEM_VERSION}" }
+    profiles: [tools]
+    command: [migrate]
+    environment:
+      CHRONOMEM_DB_HOST: db
+      CHRONOMEM_DB_USER: chronomem
+      CHRONOMEM_DB_PASSWORD_FILE: /run/secrets/db_password
+      CHRONOMEM_APP_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_password, db_app_password]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+
   app:
-    image: ghcr.io/brexcodelabs/chronomem:${CHRONOMEM_VERSION:?defina a versão}
+    image: *image
+    build: *build
     restart: unless-stopped
     command: [serve]
     environment:
@@ -59,13 +83,18 @@ services:
       CHRONOMEM_PUBLIC_URL: ${CHRONOMEM_PUBLIC_URL:?defina a URL pública}
       CHRONOMEM_DB_HOST: db
       CHRONOMEM_DB_NAME: chronomem
-      CHRONOMEM_DB_USER: chronomem
-      CHRONOMEM_DB_PASSWORD_FILE: /run/secrets/db_password
-      CHRONOMEM_OPENROUTER_KEY_FILE: /run/secrets/openrouter_key
+      # Papel sem DDL, criado pelo migrate. Só muda a memória pelas funções que aplicam a quarentena.
+      CHRONOMEM_DB_USER: chronomem_app
+      CHRONOMEM_DB_PASSWORD_FILE: /run/secrets/db_app_password
       CHRONOMEM_REVIEW_KEY_FILE: /run/secrets/review_key
-      CHRONOMEM_LLM_DAILY_LIMIT_USD: "0.50"
+      # Descomente aqui e em secrets só depois de `chronomem doctor` comprovar o zdr. Sem a chave, a fila espera.
+      # CHRONOMEM_OPENROUTER_KEY_FILE: /run/secrets/openrouter_key
+      TZ: ${TZ:-America/Sao_Paulo}
       GOMEMLIMIT: 400MiB
-    secrets: [db_password, openrouter_key, review_key]
+    secrets:
+      - db_app_password
+      - review_key
+      # - openrouter_key
     depends_on:
       db: { condition: service_healthy }
     networks: [internal, egress]
@@ -82,7 +111,7 @@ services:
     logging: *logs
 
   tunnel:
-    image: cloudflare/cloudflared:2026.12.2
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
     restart: unless-stopped
     command: [tunnel, --no-autoupdate, run]
     environment:
@@ -106,6 +135,7 @@ volumes:
 
 secrets:
   db_password: { file: ./secrets/db_password }
-  openrouter_key: { file: ./secrets/openrouter_key }
+  db_app_password: { file: ./secrets/db_app_password }
   review_key: { file: ./secrets/review_key }
+  # openrouter_key: { file: ./secrets/openrouter_key }
   tunnel_token: { file: ./secrets/tunnel_token }

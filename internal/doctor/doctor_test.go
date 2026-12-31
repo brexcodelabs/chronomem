@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/brexcodelabs/chronomem/extractor"
 	"github.com/brexcodelabs/chronomem/internal/llm"
 )
 
@@ -37,7 +38,7 @@ func fakeOpenRouter(t *testing.T, content string) *llm.Client {
 }
 
 func TestModels(t *testing.T) {
-	results := Models(t.Context(), fakeOpenRouter(t, answer), ExtractionModels)
+	results := Models(t.Context(), fakeOpenRouter(t, answer), extractor.Models)
 	want := []Status{OK, OK, Failed}
 	if len(results) != len(want) {
 		t.Fatalf("%+v", results)
@@ -50,7 +51,7 @@ func TestModels(t *testing.T) {
 	if !Healthy(results) {
 		t.Error("um modelo funcionando deveria bastar")
 	}
-	if Healthy(Models(t.Context(), fakeOpenRouter(t, `{"discard_reason":"x","items":[]}`), ExtractionModels)) {
+	if Healthy(Models(t.Context(), fakeOpenRouter(t, `{"discard_reason":"x","items":[]}`), extractor.Models)) {
 		t.Error("nenhuma extração correta deveria reprovar")
 	}
 }
@@ -58,5 +59,12 @@ func TestModels(t *testing.T) {
 func TestHealthy(t *testing.T) {
 	if !Healthy([]Result{{"modelos", Skipped, ""}}) || Healthy([]Result{{"banco", Failed, ""}}) {
 		t.Fatal("regra de saúde errada")
+	}
+}
+
+func TestClaudeFailureIsNotHiddenByOpenRouter(t *testing.T) {
+	results := []Result{{"extração openai/gpt-6-luna", OK, ""}, {"teste na API do Claude, claude-haiku-5-5", Failed, ""}}
+	if Healthy(results) {
+		t.Fatal("falha na API do Claude precisa reprovar")
 	}
 }

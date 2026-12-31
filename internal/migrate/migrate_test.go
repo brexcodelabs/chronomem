@@ -1,76 +1,39 @@
 package migrate
 
 import (
-	"context"
-	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/brexcodelabs/chronomem/db"
+	"github.com/brexcodelabs/chronomem/internal/dbtest"
 )
 
 const invariantChecks = 23
 
-// freshDB cria um banco descartável; os testes nunca tocam em um banco existente.
 func freshDB(t *testing.T, onNotice func(string)) *pgx.Conn {
 	t.Helper()
-	dsn := os.Getenv("CHRONOMEM_TEST_DATABASE_URL")
-	if dsn == "" {
-		if os.Getenv("CI") != "" {
-			t.Fatal("CHRONOMEM_TEST_DATABASE_URL é obrigatória no CI")
-		}
-		t.Skip("defina CHRONOMEM_TEST_DATABASE_URL para rodar os testes de banco")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	admin, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := fmt.Sprintf("chronomem_test_%d", time.Now().UnixNano())
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := pgx.ParseConfig(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.Database = name
+	cfg := dbtest.New(t)
 	cfg.OnNotice = func(_ *pgconn.PgConn, n *pgconn.Notice) {
 		if onNotice != nil && n.Severity == "WARNING" {
 			onNotice(n.Message)
 		}
 	}
-	conn, err := pgx.ConnectConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		_ = conn.Close(ctx)
-		if _, err := admin.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
-			t.Errorf("remover banco de teste: %v", err)
-		}
-		_ = admin.Close(ctx)
-	})
-	return conn
+	return dbtest.Connect(t, cfg)
 }
 
 func TestRunIsIdempotent(t *testing.T) {
 	conn, ctx := freshDB(t, nil), t.Context()
 	before, err := Pending(ctx, conn, db.Migrations)
-	if err != nil || len(before) != 2 {
+	if err != nil || len(before) != 7 {
 		t.Fatalf("pendentes antes = %v, %v", before, err)
 	}
 	applied, err := Run(ctx, conn, db.Migrations)
-	if err != nil || len(applied) != 2 {
+	if err != nil || len(applied) != 7 {
 		t.Fatalf("primeira execução = %v, %v", applied, err)
 	}
 	if applied, err = Run(ctx, conn, db.Migrations); err != nil || len(applied) != 0 {

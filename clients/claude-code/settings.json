@@ -6,9 +6,6 @@
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "chronomem", "args": ["hook", "claude-code", "prompt"], "timeout": 3 }] }
     ],
-    "PostToolUse": [
-      { "matcher": "Edit|Write|NotebookEdit", "hooks": [{ "type": "command", "command": "chronomem", "args": ["hook", "claude-code", "touch"], "async": true, "timeout": 5 }] }
-    ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "chronomem", "args": ["hook", "claude-code", "turn-end"], "timeout": 10 }] }
     ],

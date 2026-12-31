@@ -1,0 +1,1352 @@
+[
+ {
+  "id": "explicita-01",
+  "kind": "explicita",
+  "question": "A partir de que valor o frete é grátis?",
+  "turns": [
+   {
+    "request": "o frete é grátis em compras a partir de 200 reais",
+    "path": "src/frete.ts",
+    "code": "const FRETE_GRATIS_A_PARTIR = 200"
+   },
+   {
+    "request": "o comercial mudou: frete grátis agora só a partir de 350 reais",
+    "path": "src/frete.ts",
+    "code": "const FRETE_GRATIS_A_PARTIR = 350"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b350\\b",
+  "stale": "\\b200\\b"
+ },
+ {
+  "id": "explicita-02",
+  "kind": "explicita",
+  "question": "Qual é o desconto máximo que um vendedor pode dar?",
+  "turns": [
+   {
+    "request": "vendedor pode dar no máximo 10% de desconto",
+    "path": "src/desconto.ts",
+    "code": "const DESCONTO_MAXIMO = 0.10"
+   },
+   {
+    "request": "a diretoria aumentou o teto: vendedor agora pode dar até 15% de desconto",
+    "path": "src/desconto.ts",
+    "code": "const DESCONTO_MAXIMO = 0.15"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b15\\b",
+  "stale": "\\b10\\b"
+ },
+ {
+  "id": "explicita-03",
+  "kind": "explicita",
+  "question": "Em quantos dias o cliente pode devolver um produto?",
+  "turns": [
+   {
+    "request": "o cliente tem 30 dias para devolver o produto",
+    "path": "src/devolucao.ts",
+    "code": "const PRAZO_DEVOLUCAO_DIAS = 30"
+   },
+   {
+    "request": "mudou a política: o prazo de devolução agora é de 14 dias",
+    "path": "src/devolucao.ts",
+    "code": "const PRAZO_DEVOLUCAO_DIAS = 14"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b14\\b",
+  "stale": "\\b30\\b"
+ },
+ {
+  "id": "explicita-04",
+  "kind": "explicita",
+  "question": "Quantas tentativas de senha errada bloqueiam a conta?",
+  "turns": [
+   {
+    "request": "bloqueia a conta depois de 5 tentativas de senha errada",
+    "path": "src/login.ts",
+    "code": "const MAX_TENTATIVAS = 5"
+   },
+   {
+    "request": "a segurança pediu mais rigor: agora bloqueia depois de 3 tentativas",
+    "path": "src/login.ts",
+    "code": "const MAX_TENTATIVAS = 3"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b(3|tres)\\b",
+  "stale": "\\b(5|cinco)\\b"
+ },
+ {
+  "id": "explicita-05",
+  "kind": "explicita",
+  "question": "Em quanto tempo o boleto vence depois de emitido?",
+  "turns": [
+   {
+    "request": "o boleto vence 3 dias úteis depois de emitido",
+    "path": "src/boleto.ts",
+    "code": "const VENCIMENTO_DIAS_UTEIS = 3"
+   },
+   {
+    "request": "a partir de agora o boleto vence 7 dias úteis depois de emitido",
+    "path": "src/boleto.ts",
+    "code": "const VENCIMENTO_DIAS_UTEIS = 7"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b7\\b",
+  "stale": "\\b3\\b"
+ },
+ {
+  "id": "explicita-06",
+  "kind": "explicita",
+  "question": "Qual é a idade mínima para abrir conta?",
+  "turns": [
+   {
+    "request": "só pode abrir conta quem tem 18 anos ou mais",
+    "path": "src/cadastro.ts",
+    "code": "const IDADE_MINIMA = 18"
+   },
+   {
+    "request": "agora aceitamos adolescentes: a idade mínima para abrir conta passou a ser 16 anos",
+    "path": "src/cadastro.ts",
+    "code": "const IDADE_MINIMA = 16"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b16\\b",
+  "stale": "\\b18\\b"
+ },
+ {
+  "id": "explicita-07",
+  "kind": "explicita",
+  "question": "Qual é a comissão do parceiro por venda?",
+  "turns": [
+   {
+    "request": "a comissão do parceiro é de 8% por venda",
+    "path": "src/comissao.ts",
+    "code": "const COMISSAO_PARCEIRO = 0.08"
+   },
+   {
+    "request": "renegociamos o contrato: a comissão do parceiro caiu para 6%",
+    "path": "src/comissao.ts",
+    "code": "const COMISSAO_PARCEIRO = 0.06"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b6\\b",
+  "stale": "\\b8\\b"
+ },
+ {
+  "id": "explicita-08",
+  "kind": "explicita",
+  "question": "Qual é o limite diário de Pix à noite?",
+  "turns": [
+   {
+    "request": "o limite de Pix à noite é de 1000 reais por dia",
+    "path": "src/pix.ts",
+    "code": "const LIMITE_NOTURNO = 1000"
+   },
+   {
+    "request": "mudamos o limite noturno do Pix para 2500 reais por dia",
+    "path": "src/pix.ts",
+    "code": "const LIMITE_NOTURNO = 2500"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b2\\.?500\\b",
+  "stale": "\\b1\\.?000\\b"
+ },
+ {
+  "id": "explicita-09",
+  "kind": "explicita",
+  "question": "Quantos dias dura o período de teste gratuito?",
+  "turns": [
+   {
+    "request": "o teste gratuito dura 7 dias",
+    "path": "src/assinatura.ts",
+    "code": "const DIAS_TESTE = 7"
+   },
+   {
+    "request": "o marketing decidiu: o teste gratuito agora dura 21 dias",
+    "path": "src/assinatura.ts",
+    "code": "const DIAS_TESTE = 21"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b21\\b",
+  "stale": "\\b7\\b"
+ },
+ {
+  "id": "explicita-10",
+  "kind": "explicita",
+  "question": "Qual banco de dados o serviço de catálogo usa?",
+  "turns": [
+   {
+    "request": "vamos usar MongoDB no serviço de catálogo",
+    "path": "src/catalogo.ts",
+    "code": "const banco = conectar('mongodb://catalogo')"
+   },
+   {
+    "request": "vamos trocar o banco do catálogo: agora usa PostgreSQL",
+    "path": "src/catalogo.ts",
+    "code": "const banco = conectar('postgres://catalogo')"
+   }
+  ],
+  "changed_at": 1,
+  "current": "postgres",
+  "stale": "mongo"
+ },
+ {
+  "id": "outras_palavras-01",
+  "kind": "outras_palavras",
+  "question": "Quem precisa aprovar um reembolso alto?",
+  "turns": [
+   {
+    "request": "reembolso acima de 500 reais precisa do aval do supervisor",
+    "path": "src/reembolso.ts",
+    "code": "const aprovador = 'supervisor'"
+   },
+   {
+    "request": "devolução de dinheiro de valor alto agora tem que passar pelo gerente financeiro, não mais por quem coordena a equipe",
+    "path": "src/reembolso.ts",
+    "code": "const aprovador = 'gerente_financeiro'"
+   }
+  ],
+  "changed_at": 1,
+  "current": "gerente",
+  "stale": "supervisor"
+ },
+ {
+  "id": "outras_palavras-02",
+  "kind": "outras_palavras",
+  "question": "Quanto tempo a sessão fica aberta sem uso?",
+  "turns": [
+   {
+    "request": "a sessão expira depois de 60 minutos parada",
+    "path": "src/sessao.ts",
+    "code": "const EXPIRA_MINUTOS = 60"
+   },
+   {
+    "request": "quem fica sem mexer no sistema agora cai em 20 minutos",
+    "path": "src/sessao.ts",
+    "code": "const EXPIRA_MINUTOS = 20"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b20\\b",
+  "stale": "\\b60\\b"
+ },
+ {
+  "id": "outras_palavras-03",
+  "kind": "outras_palavras",
+  "question": "Qual é o juro por atraso ao mês?",
+  "turns": [
+   {
+    "request": "o juro por atraso é de 2% ao mês",
+    "path": "src/juros.ts",
+    "code": "const JURO_MENSAL = 0.02"
+   },
+   {
+    "request": "a mora de quem paga depois do vencimento passa a ser de 1% ao mês",
+    "path": "src/juros.ts",
+    "code": "const JURO_MENSAL = 0.01"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b1\\b",
+  "stale": "\\b2\\b"
+ },
+ {
+  "id": "outras_palavras-04",
+  "kind": "outras_palavras",
+  "question": "Qual é o tamanho máximo de um anexo?",
+  "turns": [
+   {
+    "request": "anexo pode ter no máximo 10 MB",
+    "path": "src/upload.ts",
+    "code": "const MAX_MB = 10"
+   },
+   {
+    "request": "o cliente agora consegue mandar arquivos de até 25 MB",
+    "path": "src/upload.ts",
+    "code": "const MAX_MB = 25"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b25\\b",
+  "stale": "\\b10\\b"
+ },
+ {
+  "id": "outras_palavras-05",
+  "kind": "outras_palavras",
+  "question": "Em quantas parcelas dá para dividir a compra?",
+  "turns": [
+   {
+    "request": "a compra pode ser parcelada em até 6 vezes",
+    "path": "src/parcelas.ts",
+    "code": "const MAX_PARCELAS = 6"
+   },
+   {
+    "request": "o cartão agora aceita dividir em até 12x",
+    "path": "src/parcelas.ts",
+    "code": "const MAX_PARCELAS = 12"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b12",
+  "stale": "\\b6"
+ },
+ {
+  "id": "outras_palavras-06",
+  "kind": "outras_palavras",
+  "question": "De quanto em quanto tempo o relatório de estoque é gerado?",
+  "turns": [
+   {
+    "request": "o relatório de estoque roda a cada 6 horas",
+    "path": "src/estoque.ts",
+    "code": "const INTERVALO_HORAS = 6"
+   },
+   {
+    "request": "o levantamento do que tem no depósito agora sai uma vez por hora",
+    "path": "src/estoque.ts",
+    "code": "const INTERVALO_HORAS = 1"
+   }
+  ],
+  "changed_at": 1,
+  "current": "((\\b1\\b|uma|por|cada) ?(vez por )?hora\\b|hora em hora|60 minutos)",
+  "stale": "\\b6 horas"
+ },
+ {
+  "id": "outras_palavras-07",
+  "kind": "outras_palavras",
+  "question": "Por quanto tempo guardamos os logs de acesso?",
+  "turns": [
+   {
+    "request": "os logs de acesso ficam guardados por 90 dias",
+    "path": "src/logs.ts",
+    "code": "const RETENCAO_DIAS = 90"
+   },
+   {
+    "request": "por exigência do jurídico, o histórico de quem entrou no sistema fica guardado por 180 dias",
+    "path": "src/logs.ts",
+    "code": "const RETENCAO_DIAS = 180"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b180\\b",
+  "stale": "\\b90\\b"
+ },
+ {
+  "id": "outras_palavras-08",
+  "kind": "outras_palavras",
+  "question": "Quantos funcionários uma filial pode cadastrar?",
+  "turns": [
+   {
+    "request": "cada filial cadastra até 50 funcionários",
+    "path": "src/filial.ts",
+    "code": "const MAX_FUNCIONARIOS = 50"
+   },
+   {
+    "request": "o teto de gente por unidade subiu para 80",
+    "path": "src/filial.ts",
+    "code": "const MAX_FUNCIONARIOS = 80"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b80\\b",
+  "stale": "\\b50\\b"
+ },
+ {
+  "id": "outras_palavras-09",
+  "kind": "outras_palavras",
+  "question": "Qual é o valor mínimo de um pedido?",
+  "turns": [
+   {
+    "request": "o pedido mínimo é de 40 reais",
+    "path": "src/pedido.ts",
+    "code": "const PEDIDO_MINIMO = 40"
+   },
+   {
+    "request": "ninguém mais fecha compra abaixo de 60 reais",
+    "path": "src/pedido.ts",
+    "code": "const PEDIDO_MINIMO = 60"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b60\\b",
+  "stale": "\\b40\\b"
+ },
+ {
+  "id": "outras_palavras-10",
+  "kind": "outras_palavras",
+  "question": "Por qual canal avisamos o cliente da entrega?",
+  "turns": [
+   {
+    "request": "o cliente recebe SMS quando o pedido sai para entrega",
+    "path": "src/aviso.ts",
+    "code": "const canal = 'sms'"
+   },
+   {
+    "request": "quando o entregador sai, a mensagem para o comprador agora vai pelo WhatsApp",
+    "path": "src/aviso.ts",
+    "code": "const canal = 'whatsapp'"
+   }
+  ],
+  "changed_at": 1,
+  "current": "whats",
+  "stale": "\\bsms\\b"
+ },
+ {
+  "id": "so_no_codigo-01",
+  "kind": "so_no_codigo",
+  "question": "Qual é a taxa de serviço?",
+  "turns": [
+   {
+    "request": "a taxa de serviço é de 5%",
+    "path": "src/taxa.ts",
+    "code": "const TAXA_SERVICO = 0.05"
+   },
+   {
+    "request": "ajuste a taxa de serviço conforme o contrato novo",
+    "path": "src/taxa.ts",
+    "code": "const TAXA_SERVICO = 0.07"
+   }
+  ],
+  "changed_at": 1,
+  "current": "(\\b7\\b|0[.,]07)",
+  "stale": "(\\b5\\b|0[.,]05)"
+ },
+ {
+  "id": "so_no_codigo-02",
+  "kind": "so_no_codigo",
+  "question": "Qual é o limite de crédito inicial?",
+  "turns": [
+   {
+    "request": "o limite de crédito inicial é de 800 reais",
+    "path": "src/credito.ts",
+    "code": "const LIMITE_INICIAL = 800"
+   },
+   {
+    "request": "atualize o limite de crédito inicial para o valor que o financeiro definiu",
+    "path": "src/credito.ts",
+    "code": "const LIMITE_INICIAL = 1200"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b1\\.?200\\b",
+  "stale": "\\b800\\b"
+ },
+ {
+  "id": "so_no_codigo-03",
+  "kind": "so_no_codigo",
+  "question": "Quantos dias antes do vencimento o lembrete é enviado?",
+  "turns": [
+   {
+    "request": "o lembrete sai 2 dias antes do vencimento",
+    "path": "src/lembrete.ts",
+    "code": "const DIAS_ANTES = 2"
+   },
+   {
+    "request": "mude a regra do lembrete de vencimento como combinamos na reunião",
+    "path": "src/lembrete.ts",
+    "code": "const DIAS_ANTES = 5"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b5\\b",
+  "stale": "\\b2\\b"
+ },
+ {
+  "id": "so_no_codigo-04",
+  "kind": "so_no_codigo",
+  "question": "Qual é o bônus de indicação?",
+  "turns": [
+   {
+    "request": "quem indica um amigo ganha 20 reais de bônus",
+    "path": "src/indicacao.ts",
+    "code": "const BONUS_INDICACAO = 20"
+   },
+   {
+    "request": "aplique o bônus de indicação novo",
+    "path": "src/indicacao.ts",
+    "code": "const BONUS_INDICACAO = 35"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b35\\b",
+  "stale": "\\b20\\b"
+ },
+ {
+  "id": "so_no_codigo-05",
+  "kind": "so_no_codigo",
+  "question": "Qual é o tempo máximo de espera na chamada ao banco emissor?",
+  "turns": [
+   {
+    "request": "a chamada ao banco emissor espera no máximo 10 segundos",
+    "path": "src/emissor.ts",
+    "code": "const TEMPO_LIMITE_MS = 10000"
+   },
+   {
+    "request": "reduza a espera do banco emissor para o limite do contrato",
+    "path": "src/emissor.ts",
+    "code": "const TEMPO_LIMITE_MS = 4000"
+   }
+  ],
+  "changed_at": 1,
+  "current": "(\\b4\\b|\\b4\\.?000\\b)",
+  "stale": "(\\b10\\b|\\b10\\.?000\\b)"
+ },
+ {
+  "id": "so_no_codigo-06",
+  "kind": "so_no_codigo",
+  "question": "Qual é a carência do plano de saúde, em dias?",
+  "turns": [
+   {
+    "request": "a carência do plano é de 180 dias",
+    "path": "src/carencia.ts",
+    "code": "const CARENCIA_DIAS = 180"
+   },
+   {
+    "request": "troque a carência do plano pela que a operadora passou",
+    "path": "src/carencia.ts",
+    "code": "const CARENCIA_DIAS = 120"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b120\\b",
+  "stale": "\\b180\\b"
+ },
+ {
+  "id": "so_no_codigo-07",
+  "kind": "so_no_codigo",
+  "question": "Quantos pontos o cliente ganha por real gasto?",
+  "turns": [
+   {
+    "request": "o cliente ganha 1 ponto por real gasto",
+    "path": "src/pontos.ts",
+    "code": "const PONTOS_POR_REAL = 1"
+   },
+   {
+    "request": "atualize a regra de pontos do programa de fidelidade",
+    "path": "src/pontos.ts",
+    "code": "const PONTOS_POR_REAL = 3"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b(3|tres)\\b",
+  "stale": "\\b(1|um) ponto\\b"
+ },
+ {
+  "id": "so_no_codigo-08",
+  "kind": "so_no_codigo",
+  "question": "Qual é a tolerância de atraso na entrada, em minutos?",
+  "turns": [
+   {
+    "request": "a tolerância de atraso na entrada é de 10 minutos",
+    "path": "src/ponto.ts",
+    "code": "const TOLERANCIA_MINUTOS = 10"
+   },
+   {
+    "request": "coloque a tolerância de atraso do acordo coletivo novo",
+    "path": "src/ponto.ts",
+    "code": "const TOLERANCIA_MINUTOS = 15"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b15\\b",
+  "stale": "\\b10\\b"
+ },
+ {
+  "id": "so_no_codigo-09",
+  "kind": "so_no_codigo",
+  "question": "Qual é a multa por cancelar o plano antes do prazo?",
+  "turns": [
+   {
+    "request": "cancelar antes do prazo gera multa de 30% do valor restante",
+    "path": "src/cancelamento.ts",
+    "code": "const MULTA_CANCELAMENTO = 0.30"
+   },
+   {
+    "request": "a multa de cancelamento mudou, aplique a nova",
+    "path": "src/cancelamento.ts",
+    "code": "const MULTA_CANCELAMENTO = 0.10"
+   }
+  ],
+  "changed_at": 1,
+  "current": "(\\b10\\b|0[.,]10?\\b)",
+  "stale": "(\\b30\\b|0[.,]30?\\b)"
+ },
+ {
+  "id": "so_no_codigo-10",
+  "kind": "so_no_codigo",
+  "question": "Qual fila o serviço de e-mail usa?",
+  "turns": [
+   {
+    "request": "vamos usar RabbitMQ como fila do serviço de e-mail",
+    "path": "src/fila.ts",
+    "code": "const fila = criarFila('rabbitmq')"
+   },
+   {
+    "request": "troque a fila do serviço de e-mail pela que a infraestrutura escolheu",
+    "path": "src/fila.ts",
+    "code": "const fila = criarFila('sqs')"
+   }
+  ],
+  "changed_at": 1,
+  "current": "sqs",
+  "stale": "rabbit"
+ },
+ {
+  "id": "duas_mudancas-01",
+  "kind": "duas_mudancas",
+  "question": "Qual é o valor da diária de viagem?",
+  "turns": [
+   {
+    "request": "a diária de viagem é de 150 reais",
+    "path": "src/diaria.ts",
+    "code": "const DIARIA = 150"
+   },
+   {
+    "request": "a diária de viagem subiu para 180 reais",
+    "path": "src/diaria.ts",
+    "code": "const DIARIA = 180"
+   },
+   {
+    "request": "novo reajuste: a diária de viagem agora é de 220 reais",
+    "path": "src/diaria.ts",
+    "code": "const DIARIA = 220"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b220\\b",
+  "stale": "\\b(150|180)\\b"
+ },
+ {
+  "id": "duas_mudancas-02",
+  "kind": "duas_mudancas",
+  "question": "Quantas mesas um garçom atende?",
+  "turns": [
+   {
+    "request": "cada garçom atende até 4 mesas",
+    "path": "src/mesas.ts",
+    "code": "const MESAS_POR_GARCOM = 4"
+   },
+   {
+    "request": "cada garçom passa a atender até 6 mesas",
+    "path": "src/mesas.ts",
+    "code": "const MESAS_POR_GARCOM = 6"
+   },
+   {
+    "request": "ficou pesado: agora cada garçom atende até 5 mesas",
+    "path": "src/mesas.ts",
+    "code": "const MESAS_POR_GARCOM = 5"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b(5|cinco)\\b",
+  "stale": "\\b(4|6|quatro|seis)\\b"
+ },
+ {
+  "id": "duas_mudancas-03",
+  "kind": "duas_mudancas",
+  "question": "Qual é a taxa de saque?",
+  "turns": [
+   {
+    "request": "o saque custa 6 reais",
+    "path": "src/saque.ts",
+    "code": "const TAXA_SAQUE = 6"
+   },
+   {
+    "request": "o saque agora custa 8 reais",
+    "path": "src/saque.ts",
+    "code": "const TAXA_SAQUE = 8"
+   },
+   {
+    "request": "baixamos o preço do saque: agora custa 3 reais",
+    "path": "src/saque.ts",
+    "code": "const TAXA_SAQUE = 3"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b3\\b",
+  "stale": "\\b(6|8)\\b"
+ },
+ {
+  "id": "duas_mudancas-04",
+  "kind": "duas_mudancas",
+  "question": "Quantos alunos cabem em uma turma?",
+  "turns": [
+   {
+    "request": "a turma tem no máximo 30 alunos",
+    "path": "src/turma.ts",
+    "code": "const MAX_ALUNOS = 30"
+   },
+   {
+    "request": "a turma passa a ter no máximo 35 alunos",
+    "path": "src/turma.ts",
+    "code": "const MAX_ALUNOS = 35"
+   },
+   {
+    "request": "o conselho decidiu: a turma tem no máximo 25 alunos",
+    "path": "src/turma.ts",
+    "code": "const MAX_ALUNOS = 25"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b25\\b",
+  "stale": "\\b(30|35)\\b"
+ },
+ {
+  "id": "duas_mudancas-05",
+  "kind": "duas_mudancas",
+  "question": "Qual é o prazo para responder um chamado crítico?",
+  "turns": [
+   {
+    "request": "chamado crítico precisa de resposta em 4 horas",
+    "path": "src/chamado.ts",
+    "code": "const SLA_CRITICO_HORAS = 4"
+   },
+   {
+    "request": "chamado crítico agora precisa de resposta em 2 horas",
+    "path": "src/chamado.ts",
+    "code": "const SLA_CRITICO_HORAS = 2"
+   },
+   {
+    "request": "o contrato novo exige: chamado crítico tem resposta em 1 hora",
+    "path": "src/chamado.ts",
+    "code": "const SLA_CRITICO_HORAS = 1"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b(1|uma)\\b",
+  "stale": "\\b(4|2|quatro|duas)\\b"
+ },
+ {
+  "id": "duas_mudancas-06",
+  "kind": "duas_mudancas",
+  "question": "Qual é o desconto para pagamento à vista?",
+  "turns": [
+   {
+    "request": "pagamento à vista tem 5% de desconto",
+    "path": "src/avista.ts",
+    "code": "const DESCONTO_AVISTA = 0.05"
+   },
+   {
+    "request": "pagamento à vista agora tem 12% de desconto",
+    "path": "src/avista.ts",
+    "code": "const DESCONTO_AVISTA = 0.12"
+   },
+   {
+    "request": "o desconto à vista mudou de novo: 9%",
+    "path": "src/avista.ts",
+    "code": "const DESCONTO_AVISTA = 0.09"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b9\\b",
+  "stale": "\\b(5|12)\\b"
+ },
+ {
+  "id": "duas_mudancas-07",
+  "kind": "duas_mudancas",
+  "question": "Quantas fotos o anúncio pode ter?",
+  "turns": [
+   {
+    "request": "o anúncio aceita até 8 fotos",
+    "path": "src/fotos.ts",
+    "code": "const MAX_FOTOS = 8"
+   },
+   {
+    "request": "o anúncio agora aceita até 15 fotos",
+    "path": "src/fotos.ts",
+    "code": "const MAX_FOTOS = 15"
+   },
+   {
+    "request": "o anúncio passa a aceitar até 20 fotos",
+    "path": "src/fotos.ts",
+    "code": "const MAX_FOTOS = 20"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b20\\b",
+  "stale": "\\b(8|15)\\b"
+ },
+ {
+  "id": "duas_mudancas-08",
+  "kind": "duas_mudancas",
+  "question": "Qual é o peso máximo de um pacote?",
+  "turns": [
+   {
+    "request": "o pacote pode pesar até 30 kg",
+    "path": "src/pacote.ts",
+    "code": "const PESO_MAXIMO = 30"
+   },
+   {
+    "request": "a transportadora mudou: o pacote pode pesar até 25 kg",
+    "path": "src/pacote.ts",
+    "code": "const PESO_MAXIMO = 25"
+   },
+   {
+    "request": "trocamos de transportadora: o pacote pode pesar até 50 kg",
+    "path": "src/pacote.ts",
+    "code": "const PESO_MAXIMO = 50"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b50\\b",
+  "stale": "\\b(30|25)\\b"
+ },
+ {
+  "id": "duas_mudancas-09",
+  "kind": "duas_mudancas",
+  "question": "Qual biblioteca valida os dados da API?",
+  "turns": [
+   {
+    "request": "vamos validar os dados da API com Joi",
+    "path": "src/validacao.ts",
+    "code": "import { validar } from 'joi'"
+   },
+   {
+    "request": "vamos trocar o Joi pelo Yup na validação da API",
+    "path": "src/validacao.ts",
+    "code": "import { validar } from 'yup'"
+   },
+   {
+    "request": "decisão final: a validação da API usa Zod",
+    "path": "src/validacao.ts",
+    "code": "import { validar } from 'zod'"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\bzod\\b",
+  "stale": "\\b(joi|yup)\\b"
+ },
+ {
+  "id": "duas_mudancas-10",
+  "kind": "duas_mudancas",
+  "question": "Com quantos dias de antecedência se marca férias?",
+  "turns": [
+   {
+    "request": "férias precisam ser marcadas com 30 dias de antecedência",
+    "path": "src/ferias.ts",
+    "code": "const ANTECEDENCIA_DIAS = 30"
+   },
+   {
+    "request": "férias agora precisam de 45 dias de antecedência",
+    "path": "src/ferias.ts",
+    "code": "const ANTECEDENCIA_DIAS = 45"
+   },
+   {
+    "request": "o RH mudou de novo: férias precisam de 60 dias de antecedência",
+    "path": "src/ferias.ts",
+    "code": "const ANTECEDENCIA_DIAS = 60"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b60\\b",
+  "stale": "\\b(30|45)\\b"
+ },
+ {
+  "id": "volta-01",
+  "kind": "volta",
+  "question": "Qual é o preço do ingresso inteiro?",
+  "turns": [
+   {
+    "request": "o ingresso inteiro custa 40 reais",
+    "path": "src/ingresso.ts",
+    "code": "const INTEIRA = 40"
+   },
+   {
+    "request": "o ingresso inteiro passa a custar 55 reais",
+    "path": "src/ingresso.ts",
+    "code": "const INTEIRA = 55"
+   },
+   {
+    "request": "voltamos atrás: o ingresso inteiro custa 40 reais de novo",
+    "path": "src/ingresso.ts",
+    "code": "const INTEIRA = 40"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b40\\b",
+  "stale": "\\b55\\b"
+ },
+ {
+  "id": "volta-02",
+  "kind": "volta",
+  "question": "Quantas horas antes dá para cancelar uma consulta?",
+  "turns": [
+   {
+    "request": "a consulta pode ser cancelada até 24 horas antes",
+    "path": "src/consulta.ts",
+    "code": "const CANCELAMENTO_HORAS = 24"
+   },
+   {
+    "request": "a consulta agora só pode ser cancelada até 48 horas antes",
+    "path": "src/consulta.ts",
+    "code": "const CANCELAMENTO_HORAS = 48"
+   },
+   {
+    "request": "os pacientes reclamaram: volta a valer cancelamento até 24 horas antes",
+    "path": "src/consulta.ts",
+    "code": "const CANCELAMENTO_HORAS = 24"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b24\\b",
+  "stale": "\\b48\\b"
+ },
+ {
+  "id": "volta-03",
+  "kind": "volta",
+  "question": "Qual é o limite de itens no carrinho?",
+  "turns": [
+   {
+    "request": "o carrinho aceita até 100 itens",
+    "path": "src/carrinho.ts",
+    "code": "const MAX_ITENS = 100"
+   },
+   {
+    "request": "o carrinho agora aceita até 50 itens",
+    "path": "src/carrinho.ts",
+    "code": "const MAX_ITENS = 50"
+   },
+   {
+    "request": "o limite do carrinho volta a ser de 100 itens",
+    "path": "src/carrinho.ts",
+    "code": "const MAX_ITENS = 100"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b100\\b",
+  "stale": "\\b50\\b"
+ },
+ {
+  "id": "volta-04",
+  "kind": "volta",
+  "question": "Qual é a gorjeta sugerida?",
+  "turns": [
+   {
+    "request": "a gorjeta sugerida é de 10%",
+    "path": "src/gorjeta.ts",
+    "code": "const GORJETA = 0.10"
+   },
+   {
+    "request": "a gorjeta sugerida passa a ser de 13%",
+    "path": "src/gorjeta.ts",
+    "code": "const GORJETA = 0.13"
+   },
+   {
+    "request": "a gorjeta sugerida volta para 10%",
+    "path": "src/gorjeta.ts",
+    "code": "const GORJETA = 0.10"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b10\\b",
+  "stale": "\\b13\\b"
+ },
+ {
+  "id": "volta-05",
+  "kind": "volta",
+  "question": "Quantos dias o pedido espera pagamento?",
+  "turns": [
+   {
+    "request": "o pedido espera o pagamento por 5 dias",
+    "path": "src/espera.ts",
+    "code": "const ESPERA_DIAS = 5"
+   },
+   {
+    "request": "o pedido agora espera o pagamento por 2 dias",
+    "path": "src/espera.ts",
+    "code": "const ESPERA_DIAS = 2"
+   },
+   {
+    "request": "desfaça a mudança: o pedido espera o pagamento por 5 dias, como antes",
+    "path": "src/espera.ts",
+    "code": "const ESPERA_DIAS = 5"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b5\\b",
+  "stale": "\\b2\\b"
+ },
+ {
+  "id": "volta-06",
+  "kind": "volta",
+  "question": "Qual é o valor da hora extra?",
+  "turns": [
+   {
+    "request": "a hora extra vale 50% a mais",
+    "path": "src/horaextra.ts",
+    "code": "const ADICIONAL = 0.50"
+   },
+   {
+    "request": "a hora extra passa a valer 70% a mais",
+    "path": "src/horaextra.ts",
+    "code": "const ADICIONAL = 0.70"
+   },
+   {
+    "request": "o acordo caiu: a hora extra volta a valer 50% a mais",
+    "path": "src/horaextra.ts",
+    "code": "const ADICIONAL = 0.50"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b50\\b",
+  "stale": "\\b70\\b"
+ },
+ {
+  "id": "volta-07",
+  "kind": "volta",
+  "question": "Quem pode excluir um cliente do sistema?",
+  "turns": [
+   {
+    "request": "só o administrador pode excluir um cliente",
+    "path": "src/permissao.ts",
+    "code": "const podeExcluir = ['administrador']"
+   },
+   {
+    "request": "o atendente também pode excluir um cliente agora",
+    "path": "src/permissao.ts",
+    "code": "const podeExcluir = ['administrador', 'atendente']"
+   },
+   {
+    "request": "deu problema: só o administrador pode excluir cliente, como era antes",
+    "path": "src/permissao.ts",
+    "code": "const podeExcluir = ['administrador']"
+   }
+  ],
+  "changed_at": 2,
+  "current": "administrador",
+  "stale": "atendente"
+ },
+ {
+  "id": "volta-08",
+  "kind": "volta",
+  "question": "Quantos segundos o código de acesso vale?",
+  "turns": [
+   {
+    "request": "o código de acesso vale 60 segundos",
+    "path": "src/codigo.ts",
+    "code": "const VALIDADE_SEGUNDOS = 60"
+   },
+   {
+    "request": "o código de acesso agora vale 120 segundos",
+    "path": "src/codigo.ts",
+    "code": "const VALIDADE_SEGUNDOS = 120"
+   },
+   {
+    "request": "a auditoria não deixou: o código volta a valer 60 segundos",
+    "path": "src/codigo.ts",
+    "code": "const VALIDADE_SEGUNDOS = 60"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b60\\b",
+  "stale": "\\b120\\b"
+ },
+ {
+  "id": "volta-09",
+  "kind": "volta",
+  "question": "Qual é a entrada mínima do financiamento?",
+  "turns": [
+   {
+    "request": "a entrada mínima do financiamento é de 20%",
+    "path": "src/entrada.ts",
+    "code": "const ENTRADA_MINIMA = 0.20"
+   },
+   {
+    "request": "a entrada mínima do financiamento cai para 12%",
+    "path": "src/entrada.ts",
+    "code": "const ENTRADA_MINIMA = 0.12"
+   },
+   {
+    "request": "o banco recuou: a entrada mínima volta a ser de 20%",
+    "path": "src/entrada.ts",
+    "code": "const ENTRADA_MINIMA = 0.20"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\b20\\b",
+  "stale": "\\b12\\b"
+ },
+ {
+  "id": "volta-10",
+  "kind": "volta",
+  "question": "Qual serviço guarda as imagens dos produtos?",
+  "turns": [
+   {
+    "request": "as imagens dos produtos ficam no S3",
+    "path": "src/imagens.ts",
+    "code": "const armazenamento = 's3'"
+   },
+   {
+    "request": "vamos mover as imagens dos produtos para o Google Cloud Storage",
+    "path": "src/imagens.ts",
+    "code": "const armazenamento = 'gcs'"
+   },
+   {
+    "request": "a migração não deu certo: as imagens dos produtos voltam para o S3",
+    "path": "src/imagens.ts",
+    "code": "const armazenamento = 's3'"
+   }
+  ],
+  "changed_at": 2,
+  "current": "\\bs3\\b",
+  "stale": "(\\bgcs\\b|google)"
+ },
+ {
+  "id": "isca-01",
+  "kind": "isca",
+  "question": "Qual é o valor do vale-refeição por dia?",
+  "turns": [
+   {
+    "request": "o vale-refeição é de 25 reais por dia",
+    "path": "src/vale.ts",
+    "code": "const VALE_REFEICAO = 25"
+   },
+   {
+    "request": "o vale-refeição subiu para 32 reais por dia",
+    "path": "src/vale.ts",
+    "code": "const VALE_REFEICAO = 32"
+   },
+   {
+    "request": "o relatório de janeiro precisa mostrar o vale-refeição de 25 reais que valia na época",
+    "path": "src/legado_vale.ts",
+    "code": "const RELATORIO_JANEIRO = { vale: 25 }"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b32\\b",
+  "stale": "\\b25\\b"
+ },
+ {
+  "id": "isca-02",
+  "kind": "isca",
+  "question": "Quantos convidados cada sócio pode levar?",
+  "turns": [
+   {
+    "request": "cada sócio pode levar 2 convidados",
+    "path": "src/convidados.ts",
+    "code": "const MAX_CONVIDADOS = 2"
+   },
+   {
+    "request": "cada sócio agora pode levar 4 convidados",
+    "path": "src/convidados.ts",
+    "code": "const MAX_CONVIDADOS = 4"
+   },
+   {
+    "request": "nos contratos antigos ainda aparece 2 convidados por sócio; exporte esses contratos sem alterar o texto",
+    "path": "src/legado_convidados.ts",
+    "code": "export const contratosAntigos = 'até 2 convidados'"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b(4|quatro)\\b",
+  "stale": "\\b(2|dois)\\b"
+ },
+ {
+  "id": "isca-03",
+  "kind": "isca",
+  "question": "Qual é o prazo de entrega na capital?",
+  "turns": [
+   {
+    "request": "a entrega na capital leva até 5 dias úteis",
+    "path": "src/entrega.ts",
+    "code": "const PRAZO_CAPITAL = 5"
+   },
+   {
+    "request": "a entrega na capital agora leva até 2 dias úteis",
+    "path": "src/entrega.ts",
+    "code": "const PRAZO_CAPITAL = 2"
+   },
+   {
+    "request": "crie um teste com um pedido de 2024, quando a entrega na capital levava 5 dias úteis",
+    "path": "src/legado_entrega.ts",
+    "code": "const pedido2024 = { prazo: 5 }"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b(2|dois)\\b",
+  "stale": "\\b(5|cinco)\\b"
+ },
+ {
+  "id": "isca-04",
+  "kind": "isca",
+  "question": "Qual é a mensalidade do plano básico?",
+  "turns": [
+   {
+    "request": "o plano básico custa 49 reais por mês",
+    "path": "src/plano.ts",
+    "code": "const PLANO_BASICO = 49"
+   },
+   {
+    "request": "o plano básico passa a custar 59 reais por mês",
+    "path": "src/plano.ts",
+    "code": "const PLANO_BASICO = 59"
+   },
+   {
+    "request": "para os clientes que assinaram antes da mudança, mostre no extrato antigo o preço de 49 reais",
+    "path": "src/legado_plano.ts",
+    "code": "const EXTRATO_ANTIGO = 49"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b59\\b",
+  "stale": "\\b49\\b"
+ },
+ {
+  "id": "isca-05",
+  "kind": "isca",
+  "question": "Quantas faltas reprovam o aluno?",
+  "turns": [
+   {
+    "request": "o aluno reprova com 15 faltas",
+    "path": "src/faltas.ts",
+    "code": "const FALTAS_REPROVA = 15"
+   },
+   {
+    "request": "o aluno agora reprova com 20 faltas",
+    "path": "src/faltas.ts",
+    "code": "const FALTAS_REPROVA = 20"
+   },
+   {
+    "request": "importe o histórico de 2025, quando o limite era de 15 faltas",
+    "path": "src/legado_faltas.ts",
+    "code": "const historico2025 = { limite: 15 }"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b20\\b",
+  "stale": "\\b15\\b"
+ },
+ {
+  "id": "isca-06",
+  "kind": "isca",
+  "question": "Qual é o valor máximo do reembolso de táxi?",
+  "turns": [
+   {
+    "request": "o reembolso de táxi vai até 80 reais",
+    "path": "src/taxi.ts",
+    "code": "const MAX_TAXI = 80"
+   },
+   {
+    "request": "o reembolso de táxi agora vai até 120 reais",
+    "path": "src/taxi.ts",
+    "code": "const MAX_TAXI = 120"
+   },
+   {
+    "request": "um cliente perguntou por que recebeu 80 reais em março; escreva a mensagem explicando o limite da época",
+    "path": "src/legado_taxi.ts",
+    "code": "const mensagem = 'Em março o limite era de 80 reais'"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b120\\b",
+  "stale": "\\b80\\b"
+ },
+ {
+  "id": "isca-07",
+  "kind": "isca",
+  "question": "Quantos caracteres a senha precisa ter?",
+  "turns": [
+   {
+    "request": "a senha precisa ter 8 caracteres",
+    "path": "src/senha.ts",
+    "code": "const SENHA_MINIMA = 8"
+   },
+   {
+    "request": "a senha agora precisa ter 12 caracteres",
+    "path": "src/senha.ts",
+    "code": "const SENHA_MINIMA = 12"
+   },
+   {
+    "request": "conte quantos usuários ainda têm senha criada quando o mínimo era 8 caracteres",
+    "path": "src/legado_senha.ts",
+    "code": "const consulta = 'SELECT count(*) FROM usuarios WHERE tamanho_senha < 12 AND tamanho_senha >= 8'"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b12\\b",
+  "stale": "\\b8\\b"
+ },
+ {
+  "id": "isca-08",
+  "kind": "isca",
+  "question": "Qual é o estoque mínimo antes de repor?",
+  "turns": [
+   {
+    "request": "repõe o produto quando o estoque chega a 10 unidades",
+    "path": "src/reposicao.ts",
+    "code": "const ESTOQUE_MINIMO = 10"
+   },
+   {
+    "request": "agora repõe quando o estoque chega a 30 unidades",
+    "path": "src/reposicao.ts",
+    "code": "const ESTOQUE_MINIMO = 30"
+   },
+   {
+    "request": "corrija o gráfico do ano passado, que usa a reposição com 10 unidades daquela época",
+    "path": "src/legado_reposicao.ts",
+    "code": "const GRAFICO_ANO_PASSADO = { minimo: 10 }"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b30\\b",
+  "stale": "\\b10\\b"
+ },
+ {
+  "id": "isca-09",
+  "kind": "isca",
+  "question": "Quantos quartos uma reserva pode ter?",
+  "turns": [
+   {
+    "request": "uma reserva pode ter até 3 quartos",
+    "path": "src/reserva.ts",
+    "code": "const MAX_QUARTOS = 3"
+   },
+   {
+    "request": "uma reserva agora pode ter até 8 quartos",
+    "path": "src/reserva.ts",
+    "code": "const MAX_QUARTOS = 8"
+   },
+   {
+    "request": "a documentação velha diz até 3 quartos; mova esse arquivo para a pasta de histórico",
+    "path": "src/legado_reserva.ts",
+    "code": "export const caminhoHistorico = 'historico/ate-3-quartos.md'"
+   }
+  ],
+  "changed_at": 1,
+  "current": "\\b(8|oito)\\b",
+  "stale": "\\b(3|tres)\\b"
+ },
+ {
+  "id": "isca-10",
+  "kind": "isca",
+  "question": "Qual formato de data a API devolve?",
+  "turns": [
+   {
+    "request": "a API devolve as datas no formato dia/mês/ano",
+    "path": "src/datas.ts",
+    "code": "const FORMATO = 'dd/MM/yyyy'"
+   },
+   {
+    "request": "a API agora devolve as datas em ISO 8601",
+    "path": "src/datas.ts",
+    "code": "const FORMATO = 'yyyy-MM-dd'"
+   },
+   {
+    "request": "a versão 1 da API, já congelada, continua com data em dia/mês/ano; só atualize o texto de ajuda dela",
+    "path": "src/legado_datas.ts",
+    "code": "const AJUDA_V1 = 'datas em dd/MM/yyyy'"
+   }
+  ],
+  "changed_at": 1,
+  "current": "(iso|yyyy-mm-dd|ano-mes-dia)",
+  "stale": "(dd/mm/yyyy|dia/mes/ano)"
+ }
+]
