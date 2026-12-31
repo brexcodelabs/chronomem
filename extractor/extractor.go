@@ -79,6 +79,8 @@ type Item struct {
 	Commanded bool `json:"-"`
 	// Swapped é o título da regra em que o código trocou um nome por outro, quando o pedido fala em mudança.
 	Swapped string `json:"-"`
+	// renamed é o título da regra antiga com o nome novo no lugar do antigo.
+	renamed string
 }
 
 type Extraction struct {
@@ -250,7 +252,8 @@ func (it Item) verify(e Episode) (Item, error) {
 		it.Op, it.TargetRef, it.Doubtful = "ADD", nil, true
 	}
 	it.Evidence = append(it.Evidence, it.quoteRequest(e)...)
-	if _, ok := it.swappedLine(e); ok {
+	if _, renamed, ok := it.swappedLine(e); ok {
+		it.renamed = renamed
 		it.Swapped = e.ActiveFacts[it.target(e)].Title
 	}
 	it.Anchors = e.anchors(it.Anchors)

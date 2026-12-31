@@ -9,8 +9,14 @@ import (
 // não se sustenta no pedido sai e, se o que sobra perde ou inverte alguma coisa, a regra fica com as palavras do usuário. O título do
 // modelo ainda precisa trazer o valor e o assunto que o usuário disse.
 func (it Item) Dictate(e Episode) (Item, bool) {
-	if it.Dictated(e) {
+	// O código mostra que só o nome mudou: a regra antiga com o nome novo não depende do título do modelo e não perde o "acima de R$ 500".
+	named := it.with(it.renamed, it.renamed+".")
+	renamed := it.renamed != "" && named.Dictated(e) && !named.loses(e)
+	if it.Dictated(e) && !(renamed && it.dropsNumber(e)) {
 		return it, true
+	}
+	if renamed {
+		return named, true
 	}
 	said := strings.TrimSpace(it.context(e.UserRequest))
 	if said == "" {
@@ -44,7 +50,22 @@ func (it Item) Order(e Episode) (Item, bool) {
 	if plain, ok := it.with(it.Title, it.Title+".").Ordered(e); ok && !plain.loses(e) {
 		return plain, true
 	}
+	if named := it.with(it.renamed, it.renamed+"."); it.renamed != "" {
+		if ordered, ok := named.Ordered(e); ok && !named.loses(e) {
+			return ordered, true
+		}
+	}
 	return it, false
+}
+
+// dropsNumber diz se o título e o corpo deixaram para trás um número da regra antiga sem pôr outro no lugar.
+func (it Item) dropsNumber(e Episode) bool {
+	at := it.target(e)
+	if at < 0 {
+		return false
+	}
+	old, text := numberSet(e.ActiveFacts[at].Title), numberSet(it.Title+" "+it.Body)
+	return missing(old, text) && !missing(text, old)
 }
 
 func (it Item) with(title, body string) Item {
