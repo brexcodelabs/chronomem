@@ -28,9 +28,6 @@ type Result struct {
 	Detail string
 }
 
-// ClaudeTestModel é o mesmo modelo da reserva no OpenRouter, com o nome usado pela API do Claude.
-const ClaudeTestModel = "claude-haiku-5-5"
-
 // Dados fictícios: o teste real não envia nada do seu código.
 var sample = extractor.Episode{
 	UserRequest:    "o financeiro mudou o contrato: a multa por atraso agora vale a partir de 100 reais, inclusive",

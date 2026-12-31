@@ -113,7 +113,9 @@ services:
       # Papel sem DDL, criado pelo migrate. Só muda a memória pelas funções que aplicam a quarentena.
       CHRONOMEM_DB_USER: chronomem_app
       CHRONOMEM_DB_PASSWORD_FILE: /run/app/db_app_password
-      # Sem CHRONOMEM_REVIEW_KEY_FILE e CHRONOMEM_OPENROUTER_KEY_FILE, o painel de revisão e a extração ficam desligados.
+      # deploy/dokploy-chaves.sh cria os dois arquivos na VPS. Enquanto faltarem, o painel e a extração ficam desligados.
+      CHRONOMEM_REVIEW_KEY_FILE: /run/app/review_key
+      CHRONOMEM_ANTHROPIC_KEY_FILE: /run/app/anthropic_key
       TZ: ${TZ:-America/Sao_Paulo}
       GOMEMLIMIT: 400MiB
     volumes:

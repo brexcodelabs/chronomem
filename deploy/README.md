@@ -34,6 +34,7 @@ Use `docker-compose.dokploy.yml` no lugar dos passos acima. O Traefik do painel 
 2. Em Environment, defina `CHRONOMEM_VERSION` (o commit publicado) e `CHRONOMEM_PUBLIC_URL`.
 3. Em Domains, aponte o domínio para o serviço `chronomem-app`, porta 8080, com HTTPS.
 4. Publique. A migração roda sozinha antes do servidor.
+5. Para ligar a extração e o painel, rode `deploy/dokploy-chaves.sh` como root na VPS. Ele pede a chave da API do Claude sem mostrá-la, testa a chave, gera a senha do painel e grava tudo no volume `app-secret`. Rode de novo para trocar a chave ou a senha.
 
 Nos outros passos deste guia, troque `app` por `chronomem-app`, `db` por `chronomem-db` e `migrate` por `chronomem-migrate`.
 
@@ -91,13 +92,20 @@ chronomem spool replay    # reenvia agora; repetir não duplica
 
 ## 3. Extrair e aprovar
 
-Sem a chave do OpenRouter, o servidor captura os turnos e a fila espera. Para ligar a extração:
+Sem chave de um provedor de modelos, o servidor captura os turnos e a fila espera. Use um dos dois:
+
+| Provedor | Variável | Retenção dos turnos |
+|---|---|---|
+| API do Claude (`claude-haiku-5-5`) | `CHRONOMEM_ANTHROPIC_KEY_FILE` | A do contrato da conta. O padrão é apagar em até 30 dias, com [exceções](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) |
+| OpenRouter | `CHRONOMEM_OPENROUTER_KEY_FILE` | Só endpoints `zdr`, sem retenção. O servidor confere antes de enviar e a cada 6 horas |
+
+Com as duas variáveis preenchidas, o servidor não sobe. No Dokploy, `dokploy-chaves.sh` faz tudo. Para ligar o OpenRouter no `docker-compose.yml`:
 
 1. Rode `chronomem doctor` com a chave e confirme `zdr` e extração nos dois modelos.
 2. Grave a chave em `secrets/openrouter_key` e descomente as três linhas `openrouter_key` do `docker-compose.yml`.
 3. `docker compose up -d`
 
-O servidor confere de novo o `zdr` antes de enviar e a cada 6 horas. Sem essa garantia, ou acima de US$ 0,50 em 24 horas, ele para e avisa no painel.
+Acima de US$ 0,50 em 24 horas, a extração para e avisa no painel.
 
 As propostas ficam em `https://mem.exemplo.com/review`, com senha e código do celular. A sessão dura 15 minutos.
 
