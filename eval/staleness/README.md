@@ -35,6 +35,10 @@ Para escolher: `STALENESS_SUITE=regras`.
 | `dificil`, 40 | 4376427 | 30 | 39 | 14 | 26 | 27 |
 | `regras`, 60 | 4376427 | 56 | 60 | 9 | 58 | 58 |
 | `dificil`, 40 | 96f5325 | 30 | 40 | 13 | 33 | 32 |
+| `dificil`, 40 | eefb5c0 | 30 | 40 | 12 | 38 | 37 |
+| `regras`, 60 | eefb5c0 | 56 | 60 | 6 | 59 | 59 |
+
+Na eefb5c0 o teste passou a mandar o `structuredPatch` ao ai-memory, que subiu para 97 de 100 antes da aprovação. O ChronoMem ficou em 86, mais 13 respostas `avisado`: cita o valor novo e diz que ele espera aprovação. Dessas, 8 são mudanças que só aparecem no código e esperam por escolha do produto; as outras 5 foram pedidas pelo usuário e deveriam ter entrado na hora. Não houve valor errado, valor proposto dado como vigente nem troca entre casos. Custo: US$ 1,18.
 
 As execuções a partir da eae4dad custaram US$ 5,22. Na 0124799, o ChronoMem deu 1 resposta obsoleta: o modelo confirmou "2 dias" citando "por 5 dias". Isso foi corrigido na 4376427, que não deu nenhuma. Na 4376427, 2 aprovações do conjunto `dificil` encerraram a regra de outro produto, porque o modelo pôs as duas no mesmo assunto; a 96f5325 corrigiu, e nela não houve nenhuma troca. Até a 96f5325, o teste não mandava ao ai-memory o `structuredPatch` da edição, que o Claude Code envia; isso pode ter prejudicado o ai-memory. Os casos foram vistos enquanto as regras eram ajustadas, então a nota do ChronoMem tende a ser otimista.
 
