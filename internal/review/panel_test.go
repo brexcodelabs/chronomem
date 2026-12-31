@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -205,17 +206,27 @@ func TestPanel(t *testing.T) {
 
 func TestLoginLimitAndSessionExpiry(t *testing.T) {
 	now := time.Now()
-	p := &Panel{now: func() time.Time { return now }, sessions: map[[sha256.Size]byte]time.Time{sha256.Sum256([]byte("x")): now.Add(sessionTTL)}, attempts: attemptsBurst, attempt: now}
+	p := &Panel{now: func() time.Time { return now }, sessions: map[[sha256.Size]byte]time.Time{sha256.Sum256([]byte("x")): now.Add(sessionTTL)}, attempts: map[string]bucket{}}
 	for range attemptsBurst {
-		if !p.allowAttempt() {
+		if !p.allowAttempt("a") {
 			t.Fatal("bloqueou cedo demais")
 		}
 	}
-	if p.allowAttempt() {
+	if p.allowAttempt("a") {
 		t.Error("não bloqueou")
 	}
-	if now = now.Add(3 * time.Minute); !p.allowAttempt() {
+	if !p.allowAttempt("b") {
+		t.Error("um endereço bloqueou o outro")
+	}
+	if now = now.Add(3 * time.Minute); !p.allowAttempt("a") {
 		t.Error("não liberou depois de 3 minutos")
+	}
+	blocked := false
+	for i := range attemptsBurst * totalFactor {
+		blocked = blocked || !p.allowAttempt(strconv.Itoa(i))
+	}
+	if !blocked {
+		t.Error("trocar de endereço a cada tentativa escapou do limite total")
 	}
 	r := httptest.NewRequest(http.MethodGet, "/review", nil)
 	r.AddCookie(&http.Cookie{Name: cookieName, Value: "x"})

@@ -29,7 +29,8 @@ import (
 )
 
 const (
-	networkBudget = 800 * time.Millisecond // atraso máximo quando o servidor está fora
+	networkBudget = 800 * time.Millisecond  // atraso máximo quando o servidor está fora
+	sendBudget    = 3500 * time.Millisecond // com o servidor alcançado; o agente encerra flush aos 5 s e turn-end aos 10 s
 	warmBudget    = time.Second
 	promptBudget  = 1800 * time.Millisecond
 	endBudget     = 6 * time.Second
@@ -221,6 +222,20 @@ func (r *Runner) locate(ctx context.Context, cwd string) (client.Folder, string,
 			}
 		}
 	}
+	// Só a âncora vence a ligação feita de propósito: uma parte ligada de um repositório maior não lê o resto dele.
+	if folder.Anchor == nil {
+		linked, err := readJSON[[]string](r.linksFile())
+		if err != nil {
+			return folder, "", err
+		}
+		if linked != nil {
+			for _, k := range *linked {
+				if len(k) > len(root) && (k == folder.Cwd || strings.HasPrefix(folder.Cwd, k+string(filepath.Separator))) {
+					root = k
+				}
+			}
+		}
+	}
 	clean, err := project.CleanPath(root)
 	if err == nil {
 		err = project.Registrable(clean)
@@ -231,8 +246,13 @@ func (r *Runner) locate(ctx context.Context, cwd string) (client.Folder, string,
 	return folder, root, err
 }
 
+func (r *Runner) linksFile() string { return filepath.Join(r.dir, "links.json") }
+
 func (r *Runner) rememberRoot(root string) error {
-	file := filepath.Join(r.dir, "roots.json")
+	return addPath(filepath.Join(r.dir, "roots.json"), root)
+}
+
+func addPath(file, root string) error {
 	known, err := readJSON[[]string](file)
 	if err != nil {
 		return err
@@ -297,7 +317,7 @@ func (r *Runner) sessionStart(ctx context.Context, agent string, ev Event) (stri
 		problems = append(problems, r.collect())
 	}
 	if reached {
-		_, err := r.flush(ctx)
+		_, err := r.flush(ctx, networkBudget)
 		problems = append(problems, err)
 	}
 	return text, errors.Join(problems...)
@@ -316,7 +336,7 @@ func (r *Runner) loadIndex(ctx context.Context, agent, session string, folder cl
 	}
 	var known *client.Known
 	if cache != nil && cache.Place.Index != nil {
-		known = &client.Known{Epoch: cache.Place.Epoch, ProjectID: cache.Place.ProjectID, ModuleID: cache.Place.ModuleID}
+		known = &client.Known{Epoch: cache.Place.Epoch, ProjectID: cache.Place.ProjectID, ModuleID: cache.Place.ModuleID, CopiedAt: cache.SavedAt}
 	}
 	netCtx, cancel := context.WithTimeout(ctx, networkBudget)
 	defer cancel()
@@ -465,19 +485,27 @@ func (r *Runner) turnEnd(ctx context.Context, agent string, ev Event) (string, e
 		return "", errors.New("fim de turno sem pedido registrado; o hook de pedido está instalado?")
 	}
 	err = r.finish(ctx, turn, ev.Final, false)
-	_, flushErr := r.flush(ctx)
+	_, flushErr := r.flush(ctx, sendBudget)
 	return "", errors.Join(err, flushErr)
 }
 
 func (r *Runner) flushOnly(ctx context.Context, _ string, _ Event) (string, error) {
-	_, err := r.flush(ctx)
+	_, err := r.flush(ctx, sendBudget)
 	return "", err
 }
 
-func (r *Runner) flush(ctx context.Context) (int, error) {
-	ctx, cancel := context.WithTimeout(ctx, networkBudget)
+// flush espera pouco para alcançar o servidor e mais para enviar: um diff grande em rede lenta não cabe no prazo de uma queda.
+func (r *Runner) flush(ctx context.Context, budget time.Duration) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
-	return r.spool.Flush(ctx, r.api)
+	return r.spool.Flush(ctx, func(agent string) (*client.API, error) {
+		api, err := r.api(agent)
+		if err != nil {
+			return nil, err
+		}
+		api.Reach = networkBudget
+		return api, nil
+	})
 }
 
 // finish monta o episódio, guarda no spool e só então marca o turno como fechado. Se a máquina cair no meio,
@@ -507,6 +535,9 @@ func (r *Runner) finish(ctx context.Context, turn *Turn, final string, orphan bo
 	episode := buildEpisode(turn, changes, stat)
 	episode.AssistantFinal = final
 	episode.OccurredAt = r.now().UTC()
+	if orphan {
+		episode.OccurredAt = turn.StartedAt.UTC() // fechado horas depois, o pedido velho passaria na frente de um mais novo
+	}
 	if _, err := os.Stat(r.turnFile(turn.Agent, turn.Session, ".mixed")); err == nil || orphan {
 		episode.Attribution = "mixed" // outro agente, ou o próprio usuário depois da interrupção, pode ter mexido
 	}
@@ -524,11 +555,17 @@ func (r *Runner) finish(ctx context.Context, turn *Turn, final string, orphan bo
 func buildEpisode(turn *Turn, changes []snapshot.Change, stat client.DiffStat) client.Episode {
 	files := make([]noise.FileChange, 0, len(changes))
 	for _, c := range changes {
-		files = append(files, noise.FileChange{Path: c.Path, Removed: c.Removed, Added: c.Added})
+		files = append(files, noise.FileChange{Path: c.Path, Removed: c.Removed, Added: c.Added,
+			Unread: !c.Known, Binary: c.Binary})
 	}
 	verdict := noise.Classify(turn.Prompt, files)
 	if stat.Unscanned != "" {
 		verdict.Noise = false // sem ver tudo, não dá para afirmar que nada mudou
+	}
+	for _, c := range changes {
+		if !c.Known && !c.Binary && stat.Unscanned == "" && slices.Contains(verdict.Kept, c.Path) {
+			stat.Unscanned = "um arquivo grande demais mudou"
+		}
 	}
 	var diff strings.Builder
 	stat.Files = []client.FileStat{}
@@ -636,7 +673,8 @@ func Replay(ctx context.Context, getenv func(string) string, creds client.Creden
 }
 
 // Prepare faz a primeira leitura da pasta sem prazo, para o primeiro turno já ter com o que comparar.
-func Prepare(ctx context.Context, getenv func(string) string, root string) error {
+// linked diz que o usuário escolheu esta pasta, que vale mesmo dentro de um repositório maior.
+func Prepare(ctx context.Context, getenv func(string) string, root string, linked bool) error {
 	dir, err := StateDir(getenv)
 	if err != nil {
 		return err
@@ -644,6 +682,11 @@ func Prepare(ctx context.Context, getenv func(string) string, root string) error
 	r := newRunner(dir, client.Credentials{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err := r.rememberRoot(root); err != nil {
 		return err
+	}
+	if linked {
+		if err := addPath(r.linksFile(), root); err != nil {
+			return err
+		}
 	}
 	_, err = r.scan(ctx, root, 5*time.Minute)
 	return err

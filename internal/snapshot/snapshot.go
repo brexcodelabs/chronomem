@@ -25,6 +25,7 @@ import (
 const (
 	maxContent = 256 << 10
 	maxFiles   = 50_000
+	bigPrefix  = "big-"          // no lugar do hash de um arquivo grande demais para ler
 	racyWindow = 2 * time.Second // sistemas de arquivos com data de baixa precisão
 )
 
@@ -113,7 +114,7 @@ func (s *Store) read(root, rel string, entry *Entry) error {
 	defer file.Close()
 	if entry.Size > maxContent {
 		// Hash de tamanho e data basta para saber que mudou; ler gigabytes a cada turno não se paga.
-		entry.Hash = fmt.Sprintf("big-%d-%d", entry.Size, entry.MTime)
+		entry.Hash = fmt.Sprintf(bigPrefix+"%d-%d", entry.Size, entry.MTime)
 		return nil
 	}
 	body, err := io.ReadAll(io.LimitReader(file, maxContent+1))
@@ -205,6 +206,7 @@ type Change struct {
 	From    string // caminho anterior, em renomeação sem edição
 	Status  string // added, deleted, modified ou renamed
 	Known   bool
+	Binary  bool // não tem texto para comparar
 	Removed []string
 	Added   []string
 	Diff    string
@@ -263,6 +265,7 @@ func (s *Store) change(p, status string, old, now Entry) Change {
 	oldText, okOld := read(old)
 	newText, okNew := read(now)
 	if !okOld || !okNew {
+		c.Binary = binary(old) || binary(now)
 		if okNew && status == "modified" {
 			c.Added = lines(newText)
 		}
@@ -288,6 +291,8 @@ func (s *Store) change(p, status string, old, now Entry) Change {
 	return c
 }
 
+func binary(e Entry) bool { return e.Hash != "" && !e.Text && !strings.HasPrefix(e.Hash, bigPrefix) }
+
 func sortedKeys(m map[string]Entry) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
@@ -297,24 +302,39 @@ func sortedKeys(m map[string]Entry) []string {
 	return out
 }
 
+func inRepository(dir string) bool {
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}
+
 // list usa o Git quando existe, para respeitar o .gitignore, e a lista fixa de pastas ignoradas nos outros casos.
+// Dentro de um repositório, uma falha do Git é erro: ler a pasta sem o .gitignore poderia enviar o que ele protege.
 func list(ctx context.Context, root string) ([]string, error) {
-	if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
+	if inRepository(root) {
 		out, err := exec.CommandContext(ctx, "git", "-C", root, "-c", "core.quotepath=off", "ls-files", "-z",
 			"--cached", "--others", "--exclude-standard").Output()
-		if err == nil {
-			var paths []string
-			for p := range strings.SplitSeq(string(out), "\x00") {
-				if p != "" && !ignored(p) {
-					paths = append(paths, p)
-				}
-			}
-			if len(paths) > maxFiles {
-				return nil, ErrTooLarge
-			}
-			slices.Sort(paths)
-			return slices.Compact(paths), nil // um conflito de merge repete o caminho
+		if err != nil {
+			return nil, fmt.Errorf("listar arquivos com o Git: %w", err)
 		}
+		var paths []string
+		for p := range strings.SplitSeq(string(out), "\x00") {
+			if p != "" && !ignored(p) {
+				paths = append(paths, p)
+			}
+		}
+		if len(paths) > maxFiles {
+			return nil, ErrTooLarge
+		}
+		slices.Sort(paths)
+		return slices.Compact(paths), nil // um conflito de merge repete o caminho
 	}
 	var paths []string
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {

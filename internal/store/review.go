@@ -68,7 +68,7 @@ func (s *Store) Proposals(ctx context.Context) ([]Proposal, error) {
 		       coalesce((SELECT jsonb_agg(jsonb_build_object('ref', m.ref, 'title', m.title, 'body', m.body,
 		                                  'valid_from', lower(m.valid_during), 'similar', m.topic_id <> n.topic_id AND m.lineage_id IS DISTINCT FROM n.supersedes) ORDER BY lower(m.valid_during) DESC)
 		                   FROM memory_items m
-		                  WHERE m.project_id = n.project_id AND m.status = 'active' AND upper_inf(m.recorded_during) AND upper_inf(m.valid_during)
+		                  WHERE m.project_id = n.project_id AND m.status = 'active' AND upper_inf(m.recorded_during) AND m.valid_during @> now()
 		                    AND (m.lineage_id = n.supersedes
 		                         OR (m.scope_key = n.scope_key AND ((n.single_value AND m.topic_id = n.topic_id) OR m.topic_id = n.similar_topic)))), '[]'),
 		       coalesce((SELECT jsonb_agg(jsonb_build_object('source', v.source, 'quote', v.quote, 'agent', e.agent) ORDER BY e.occurred_at, v.quote)
@@ -103,6 +103,8 @@ type ActiveItem struct {
 	Recent      bool    // ditada no pedido, entrou sem revisão nos últimos 7 dias
 	Said        *string // o que o usuário escreveu
 	Previous    *string // o valor que volta se a pessoa desfizer
+	Scheduled   bool    // ainda não começou a valer
+	Until       *time.Time
 }
 
 // Drift é um trecho de código que não bate mais com a regra. Now é nil quando ele sumiu.
@@ -126,10 +128,12 @@ func (s *Store) ActiveItems(ctx context.Context) ([]ActiveItem, error) {
 		       (SELECT v.quote FROM item_evidence v JOIN episodes e ON e.id = v.episode_id
 		         WHERE v.lineage_id = m.lineage_id AND v.source = 'user_prompt' ORDER BY e.occurred_at DESC, v.quote LIMIT 1),
 		       (SELECT o.title FROM memory_items o JOIN memory_edges e ON e.dst = o.lineage_id AND e.src = m.lineage_id AND e.kind = 'SUPERSEDES'
-		         WHERE o.status = 'active' AND upper_inf(o.recorded_during) AND upper(o.valid_during) = lower(m.valid_during) ORDER BY o.ref LIMIT 1)
+		         WHERE o.status = 'active' AND upper_inf(o.recorded_during) AND upper(o.valid_during) = lower(m.valid_during) ORDER BY o.ref LIMIT 1),
+		       lower(m.valid_during) > now(), upper(m.valid_during)
 		  FROM memory_items m JOIN projects p ON p.id = m.project_id JOIN topics t ON t.id = m.topic_id
 		  LEFT JOIN project_modules pm ON pm.id = m.module_id
-		 WHERE m.status = 'active' AND upper_inf(m.recorded_during) AND upper_inf(m.valid_during)
+		 WHERE m.status = 'active' AND upper_inf(m.recorded_during) AND NOT isempty(m.valid_during)
+		   AND (upper_inf(m.valid_during) OR upper(m.valid_during) > now())
 		 ORDER BY EXISTS (SELECT 1 FROM code_anchors c WHERE c.lineage_id = m.lineage_id AND c.state IN ('changed', 'missing')) DESC,
 		          coalesce(`+recentDictated+`, false) DESC, p.slug, m.kind, m.ref LIMIT $1`, maxActiveRows)
 	if err != nil {

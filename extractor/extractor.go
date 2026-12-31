@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/brexcodelabs/chronomem/internal/anchor"
 	"github.com/brexcodelabs/chronomem/internal/llm"
@@ -38,6 +39,7 @@ type ActiveFact struct {
 }
 
 type Episode struct {
+	OccurredAt     time.Time
 	UserRequest    string
 	Diff           string
 	AssistantFinal string
@@ -71,6 +73,8 @@ type Item struct {
 	Anchors     []Anchor   `json:"anchors"`
 	// Doubtful marca o item que perdeu o alvo na conferência e por isso exige revisão.
 	Doubtful bool `json:"-"`
+	// Unquoted marca o item sem citação do modelo, com a prova achada pela conferência. Pode ser um fato inventado que coincide num número.
+	Unquoted bool `json:"-"`
 }
 
 type Extraction struct {
@@ -79,7 +83,7 @@ type Extraction struct {
 }
 
 // Um texto que contenha </diff> não pode fechar o bloco e passar a falar como instrução.
-var blockTag = regexp.MustCompile(`(?i)<(/?\s*(?:pedido|diff|resposta_do_agente|fatos_ativos|topicos_existentes))`)
+var blockTag = regexp.MustCompile(`(?i)<(/?\s*(?:data_do_turno|pedido|diff|resposta_do_agente|fatos_ativos|topicos_existentes))`)
 
 func UserMessage(e Episode) string {
 	var facts strings.Builder
@@ -87,6 +91,9 @@ func UserMessage(e Episode) string {
 		facts.WriteString("[" + strconv.Itoa(f.Ref) + "] " + f.TopicKey + " | " + f.Title + " | " + f.Body + "\n")
 	}
 	var b strings.Builder
+	if !e.OccurredAt.IsZero() {
+		fmt.Fprintf(&b, "<data_do_turno>%s</data_do_turno>\n", e.OccurredAt.Local().Format(time.DateOnly))
+	}
 	for _, block := range [][2]string{
 		{"pedido", e.UserRequest}, {"diff", e.Diff}, {"resposta_do_agente", e.AssistantFinal},
 		{"fatos_ativos", facts.String()}, {"topicos_existentes", strings.Join(e.ExistingTopics, "\n")},
@@ -209,7 +216,7 @@ func (it Item) verify(e Episode) (Item, error) {
 		}
 	}
 	if len(it.Evidence) == 0 {
-		it.Evidence = e.prove(it.Title)
+		it.Evidence, it.Unquoted = e.prove(it.Title), true
 	}
 	var valid []Evidence
 	var problem error
@@ -229,6 +236,9 @@ func (it Item) verify(e Episode) (Item, error) {
 		return Item{}, errors.Join(errors.New("sem citação válida"), problem)
 	}
 	it.Evidence = valid
+	if it.ValidFrom != nil && !dateWords.MatchString(plainText(e.UserRequest)) {
+		it.ValidFrom = nil // o pedido não fala em data: a do modelo é invenção
+	}
 	// Referência inventada não vira troca: o item segue como proposta nova, sempre em revisão.
 	if it.Op == "ADD" {
 		it.TargetRef = nil

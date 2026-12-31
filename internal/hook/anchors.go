@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/brexcodelabs/chronomem/internal/anchor"
 	"github.com/brexcodelabs/chronomem/internal/client"
@@ -134,6 +135,10 @@ func (f *fileSet) locate(ctx context.Context, w client.WatchedAnchor, old sighti
 		text, _ := f.store.Text(now.Files[match.Path])
 		clean, _ := scrub.Text(text) // o trecho vai para o servidor
 		out.Snippet = clip(anchor.Parse(clean).Region(a), anchor.MaxSnippet)
+		if strings.Contains(out.Snippet, "[ REDACTED") || strings.Contains(out.Snippet, "[REDACTED") {
+			// Aceito como referência nova, o trecho mascarado nunca mais bateria com o arquivo.
+			out.Snippet = ""
+		}
 	}
 	return out, nil
 }

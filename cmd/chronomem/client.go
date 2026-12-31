@@ -154,7 +154,7 @@ func runLink(ctx context.Context, args []string, getenv func(string) string, out
 	if place.SimilarTo != "" {
 		fmt.Fprintf(out, "Já existe um projeto %q. Se for o mesmo, rode: chronomem link --project %s\n", place.SimilarTo, place.SimilarTo)
 	}
-	if err := hook.Prepare(ctx, getenv, root); err != nil {
+	if err := hook.Prepare(ctx, getenv, root, explicit != ""); err != nil {
 		return fmt.Errorf("a pasta foi ligada, mas a primeira leitura falhou: %w", err)
 	}
 	if *writeAnchor {

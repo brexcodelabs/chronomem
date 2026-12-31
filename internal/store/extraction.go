@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -62,6 +61,7 @@ func (s *Store) ClaimEpisode(ctx context.Context) (*Job, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reservar episódio: %w", err)
 	}
+	j.Episode.OccurredAt = j.OccurredAt
 	j.Unproven = pasted || strings.HasPrefix(key, modelKeyPrefix)
 	j.Episode.UserRequest = clipBytes(j.Episode.UserRequest, maxPromptText)
 	j.Episode.Diff = clipBytes(j.Episode.Diff, maxPromptText)
@@ -146,9 +146,11 @@ func (s *Store) ApplyExtraction(ctx context.Context, j *Job, items []extractor.I
 }
 
 // Os mesmos itens que approve_item encerra: o alvo e quem ocupa o assunto de valor único.
-const wouldReplace = `SELECT o.title FROM memory_items n JOIN memory_items o ON o.project_id = n.project_id AND o.id <> n.id
+// Entra também o assunto parecido, que approve_item não encerra: sem a pessoa, o valor antigo e o novo ficariam valendo juntos.
+const wouldReplace = `SELECT o.title, coalesce(o.topic_id = n.similar_topic, false) FROM memory_items n JOIN memory_items o ON o.project_id = n.project_id AND o.id <> n.id
 	 WHERE n.id = $1 AND n.status = 'pending_approval' AND o.status = 'active' AND upper_inf(o.recorded_during) AND upper_inf(o.valid_during)
-	   AND ((n.single_value AND o.topic_id = n.topic_id AND o.scope_key = n.scope_key) OR o.lineage_id = n.supersedes)`
+	   AND ((n.single_value AND o.topic_id = n.topic_id AND o.scope_key = n.scope_key) OR o.lineage_id = n.supersedes
+	        OR (o.topic_id = n.similar_topic AND o.scope_key = n.scope_key))`
 
 func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 	origin := j.origin(item.Evidence)
@@ -169,7 +171,7 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 		if err := tx.QueryRow(ctx, `SELECT (propose_item($1, $2, $3::uuid, $4::item_kind, $5, $6, $7, $8::trust_origin, $9, $10, $11,
 			p_target_ref => $12, p_contradicts => $13, p_force_review => $14)).lineage_id::text`,
 			j.ProjectID, item.TopicKey, module, item.Kind, item.Title, item.Body, item.Reason, origin, item.Confidence,
-			validFrom(item.ValidFrom, j.OccurredAt), item.SingleValue, item.TargetRef, item.Op == "CONTRADICTS", item.Doubtful).
+			item.Since(j.OccurredAt), item.SingleValue, item.TargetRef, item.Op == "CONTRADICTS", item.Doubtful).
 			Scan(&lineage); err != nil {
 			return err
 		}
@@ -194,12 +196,18 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 		if err != nil {
 			return fmt.Errorf("ler o que a regra ditada encerraria: %w", err)
 		}
-		titles, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		others, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
+			Title   string
+			Similar bool
+		}])
 		if err != nil {
 			return fmt.Errorf("ler o que a regra ditada encerraria: %w", err)
 		}
-		if slices.ContainsFunc(titles, func(title string) bool { return !item.SameSubject(title) }) {
-			return nil // outra regra com o mesmo assunto: a pessoa decide
+		for _, o := range others {
+			// Outra regra com o mesmo assunto, ou a mesma regra com outro assunto: a pessoa decide.
+			if o.Similar == item.MayReplace(o.Title, o.Similar) {
+				return nil
+			}
 		}
 		// A proposta recém-criada tem o id igual ao da linhagem. O banco ainda recusa contradição e turno atrasado.
 		if _, err := tx.Exec(ctx, `SELECT accept_dictated($1, $2)`, *lineage, j.EpisodeID); err != nil {
@@ -207,20 +215,6 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 		}
 	}
 	return nil
-}
-
-// validFrom aceita a data que o pedido citou. Data ilegível ou absurda volta para o momento do turno.
-func validFrom(raw *string, occurred time.Time) time.Time {
-	if raw == nil {
-		return occurred
-	}
-	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", time.DateOnly} {
-		at, err := time.ParseInLocation(layout, strings.TrimSpace(*raw), time.Local)
-		if err == nil && at.Year() >= 2000 && at.Before(occurred.AddDate(5, 0, 0)) {
-			return at
-		}
-	}
-	return occurred
 }
 
 // PostponeEpisode devolve o episódio à fila. Sem counted, a tentativa não pesa no limite: a culpa não é do episódio.

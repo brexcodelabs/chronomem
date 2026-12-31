@@ -3,7 +3,9 @@ package noise
 import "testing"
 
 func TestClassify(t *testing.T) {
-	ch := func(p, del, add string) []FileChange { return []FileChange{{p, []string{del}, []string{add}}} }
+	ch := func(p, del, add string) []FileChange {
+		return []FileChange{{Path: p, Removed: []string{del}, Added: []string{add}}}
+	}
 	cases := []struct {
 		name, intent string
 		files        []FileChange
@@ -21,6 +23,13 @@ func TestClassify(t *testing.T) {
 		{"include em C não é comentário", "ajusta", ch("a.c", "#define MAX 3", "#define MAX 5"), false},
 		{"decisão sem arquivo", "vamos usar Postgres no lugar do MySQL", nil, false},
 		{"pergunta sem arquivo", "o que faz esta função?", nil, true},
+		{"regra ditada sem arquivo", "a multa por atraso agora é 5%", nil, false},
+		{"restrição sem arquivo", "só o administrador pode excluir cliente", nil, false},
+		{"pergunta com agora", "quanto é a multa agora?", nil, true},
+		{"cor sem número", "muda a cor do botão", ch("a.css", "red", "green"), true},
+		{"arquivo grande", "ajusta a tabela", []FileChange{{Path: "tabela.sql", Unread: true}}, false},
+		{"binário", "ajusta", []FileChange{{Path: "dados.db", Unread: true, Binary: true}}, true},
+		{"imagem grande", "ajusta", []FileChange{{Path: "logo.png", Unread: true}}, true},
 		{"regra com css", "a partir de hoje o botão deve ser verde", ch("a.css", "red", "green"), false},
 	}
 	for _, c := range cases {

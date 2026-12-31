@@ -129,10 +129,12 @@ type API struct {
 	URL   string
 	Token string
 	HTTP  *http.Client
+	// Reach, quando existe, é o prazo só da abertura da sessão: ela é pequena, e a demora dela diz se o servidor está no ar.
+	Reach time.Duration
 }
 
 func NewAPI(baseURL, token string) *API {
-	return &API{baseURL, token, &http.Client{Timeout: requestTimeout,
+	return &API{URL: baseURL, Token: token, HTTP: &http.Client{Timeout: requestTimeout,
 		// Um redirecionamento poderia levar o token para outro endereço.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
@@ -229,9 +231,16 @@ type Known struct {
 	Epoch     int64  `json:"epoch"`
 	ProjectID string `json:"project_id"`
 	ModuleID  string `json:"module_id"`
+	// Uma regra com data marcada começa ou termina sem mudar o epoch; pela data da cópia o servidor sabe se isso aconteceu.
+	CopiedAt time.Time `json:"copied_at"`
 }
 
 func (a *API) StartSession(ctx context.Context, nativeID string, f Folder, known *Known) (Place, error) {
+	if a.Reach > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, a.Reach)
+		defer cancel()
+	}
 	var out Place
 	return out, a.call(ctx, http.MethodPost, "/v1/sessions", struct {
 		NativeSessionID string `json:"native_session_id"`

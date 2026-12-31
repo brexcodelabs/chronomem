@@ -230,10 +230,17 @@ func (w *Worker) postpone(ctx context.Context, job *store.Job, cause error) erro
 		status = api.Status
 	}
 	switch status {
-	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusNotFound:
+	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusNotFound:
 		// Chave, saldo ou política da conta: todos os episódios falhariam igual, então nenhum é descartado.
 		w.privacyChecked = time.Time{}
 		return w.store.PostponeEpisode(ctx, job, blockedWait, false, cause.Error())
+	case http.StatusForbidden:
+		// Pode ser a conta ou a moderação recusando só este texto. Por isso conta tentativa: um texto recusado não trava o projeto para sempre.
+		w.privacyChecked = time.Time{}
+		if job.Attempts >= maxAttempts {
+			return w.store.FailEpisode(ctx, job, cause.Error())
+		}
+		return w.store.PostponeEpisode(ctx, job, blockedWait, true, cause.Error())
 	case http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity:
 		return w.store.FailEpisode(ctx, job, cause.Error())
 	}

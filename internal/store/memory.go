@@ -28,6 +28,27 @@ const (
 	maxIndexRows = 300
 )
 
+const clockSkew = 5 * time.Minute // o relógio da máquina do agente pode estar adiantado
+
+// ValidityMoved diz se alguma regra começou ou deixou de valer, só pela passagem do tempo, depois de o cliente copiar o índice.
+func (s *Store) ValidityMoved(ctx context.Context, sess Session, copied *time.Time) (bool, error) {
+	if copied == nil {
+		return true, nil // cliente antigo não diz a idade da cópia
+	}
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	var moved bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM memory_items m
+		 WHERE m.project_id = $1 AND m.status = 'active' AND upper_inf(m.recorded_during)
+		   AND tstzrange(least($2, now()), now(), '(]') && m.valid_during
+		   AND (lower(m.valid_during) > $2 OR upper(m.valid_during) <= now()))`,
+		sess.ProjectID, copied.Add(-clockSkew)).Scan(&moved)
+	if err != nil {
+		return false, fmt.Errorf("conferir validade do índice: %w", err)
+	}
+	return moved, nil
+}
+
 // Item vigente: aprovado ou observado, registro aberto e dentro da validade.
 const current = `m.status = 'active' AND upper_inf(m.recorded_during) AND m.valid_during @> now()`
 

@@ -66,3 +66,27 @@ func TestPartialScanNeverAlerts(t *testing.T) {
 		t.Errorf("leitura incompleta virou alerta: %v, %v", changed, err)
 	}
 }
+
+// Aceito como referência, um trecho mascarado nunca mais bateria com o arquivo.
+func TestAnchorWithSecretSendsNoSnippet(t *testing.T) {
+	store, root := snapshot.NewStore(filepath.Join(t.TempDir(), "blobs")), t.TempDir()
+	write := func(body string) *snapshot.Manifest {
+		if err := snapshot.WriteFile(filepath.Join(root, "a.ts"), []byte(body), false); err != nil {
+			t.Fatal(err)
+		}
+		m, err := store.Scan(t.Context(), root, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	const code = "export function cobrar(valor: number) {\n  if (valor < 100) return 0\n  const total = valor * 2\n  return enviar(total, valor, CHAVE)\n}\n"
+	before, now := write(code), write(strings.Replace(code, "CHAVE", "'AKIA"+strings.Repeat("Q7", 8)+"'", 1))
+	set := &fileSet{store: store, parsed: map[string]*anchor.File{}}
+	w := client.WatchedAnchor{ID: "1", Path: "a.ts", Mine: true, Snippet: anchor.Normalize(code)}
+	edge := set.file(before, "a.ts").Edge(anchor.New("a.ts", w.Snippet))
+	got, err := set.locate(t.Context(), w, sighting{State: anchor.OK, Path: "a.ts", Edge: &edge, Seen: true}, true, before, now)
+	if err != nil || got.State != anchor.Changed || got.Snippet != "" {
+		t.Errorf("trecho = %+v, %v", got, err)
+	}
+}

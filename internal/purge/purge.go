@@ -52,6 +52,13 @@ type Report struct {
 	Project    string
 	IngestedAt time.Time
 	Items      []Item
+	Orphans    []Orphan
+}
+
+// Orphan é o valor antigo que um item apagado tinha trocado. Ele não volta sozinho: já se sabe que deixou de valer.
+type Orphan struct {
+	Ref   int
+	Title string
 }
 
 var errRehearsal = errors.New("só ensaio")
@@ -71,7 +78,23 @@ func Episode(ctx context.Context, conn *pgx.Conn, id string, confirm bool) (Repo
 		if err != nil {
 			return fmt.Errorf("ler episódio: %w", err)
 		}
-		rows, err := tx.Query(ctx, `SELECT ref, erased FROM purge_episode($1)`, id)
+		rows, err := tx.Query(ctx, `
+			SELECT DISTINCT o.ref, o.title FROM item_evidence v
+			  JOIN memory_items n ON n.lineage_id = v.lineage_id AND n.status = 'active' AND upper_inf(n.recorded_during) AND n.valid_during @> now()
+			  JOIN memory_edges e ON e.src = n.lineage_id AND e.kind = 'SUPERSEDES'
+			  JOIN memory_items o ON o.lineage_id = e.dst AND o.status = 'active' AND upper_inf(o.recorded_during)
+			                     AND upper(o.valid_during) = lower(n.valid_during)
+			 WHERE v.episode_id = $1
+			   AND NOT EXISTS (SELECT 1 FROM item_evidence x WHERE x.lineage_id = n.lineage_id AND x.episode_id <> $1)
+			   AND EXISTS (SELECT 1 FROM item_evidence x WHERE x.lineage_id = o.lineage_id AND x.episode_id <> $1)
+			 ORDER BY 1`, id)
+		if err != nil {
+			return fmt.Errorf("ler valores trocados: %w", err)
+		}
+		if out.Orphans, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Orphan]); err != nil {
+			return fmt.Errorf("ler valores trocados: %w", err)
+		}
+		rows, err = tx.Query(ctx, `SELECT ref, erased FROM purge_episode($1)`, id)
 		if err != nil {
 			return fmt.Errorf("apagar episódio: %w", err)
 		}
