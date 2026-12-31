@@ -26,7 +26,7 @@ Campos
 - single_value: true quando só pode haver um valor vigente (uma regra, uma escolha). false para listas de lições ou capacidades.
 - scope: "module" se vale só no módulo atual; "project" se vale em todos.
 - title: até 12 palavras, com o valor concreto ("Multa a partir de R$ 100", não "Regra de multa alterada").
-- body: até 80 palavras, autossuficiente, no presente. Não mencione "o usuário pediu" nem o turno.
+- body: até 80 palavras, autossuficiente, no presente. Não mencione "o usuário pediu" nem o turno, nem o valor de outra regra.
 - reason: por que mudou, se o pedido disser. Senão, null. Não invente motivo.
 - valid_from: data ISO 8601 só se o pedido citar quando passou a valer. Senão, null.
 - evidence: de 1 a 3 trechos copiados letra por letra de um bloco, com a fonte certa. Trechos com [REDACTED:…] não servem.

@@ -16,7 +16,7 @@ const (
 var (
 	numbers      = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
 	thousands    = regexp.MustCompile(`[.,](\d{3})\b`)
-	zeroDecimals = regexp.MustCompile(`[.,]0+$`)
+	zeroDecimals = regexp.MustCompile(`[.,]0+$|([.,]\d*[1-9])0+$`) // 15,00 é 15 e 0.10 é 0.1
 	withUnit     = regexp.MustCompile(`(\d+(?:[.,]\d+)*)\s*(%|por cento|mil\b|segundos?\b|minutos?\b|horas?\b)`)
 	// Contradição só vira troca quando o pedido diz que o valor mudou. Sem isso pode ser citação de um valor antigo.
 	changeWords   = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|que|amos)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar))\b`)
@@ -27,7 +27,7 @@ var (
 // Dictated diz se o usuário afirmou o fato no próprio pedido. Não confia na avaliação do modelo: todo número do item precisa
 // estar no trecho citado do pedido ou no fato que ele troca, e o que há de novo nele precisa ter sido dito.
 func (it Item) Dictated(e Episode) bool {
-	if it.Doubtful || it.Op == "CONFIRM" || it.Confidence < dictatedConfidence {
+	if it.Op == "CONFIRM" || it.Confidence < dictatedConfidence {
 		return false
 	}
 	said := it.said()
@@ -35,6 +35,10 @@ func (it Item) Dictated(e Episode) bool {
 	plain := withoutAccent.Replace(strings.ToLower(said))
 	if said == "" || hedgeWords.MatchString(plain) || (it.Op == "CONTRADICTS" && !changeWords.MatchString(plain)) {
 		return false // pergunta e palpite não são ordem
+	}
+	// O modelo falou em troca sem apontar o quê. Se o pedido também fala, existe um valor antigo que ninguém achou.
+	if it.Doubtful && changeWords.MatchString(plain) {
+		return false
 	}
 	if it.TargetRef != nil {
 		for i, f := range e.ActiveFacts {
@@ -90,9 +94,9 @@ func news(words, known, said map[string]bool) (fresh, heard int) {
 // SameSubject evita que uma regra ditada encerre outra só porque o modelo deu às duas o mesmo assunto.
 func (it Item) SameSubject(oldTitle string) bool {
 	title, said := stems(it.Title), stems(it.said())
-	total, kept := 0, 0
-	numbers := numberSet(oldTitle)
-	for w := range stems(oldTitle) {
+	total, kept, added := 0, 0, 0
+	numbers, old := numberSet(oldTitle), stems(oldTitle)
+	for w := range old {
 		if numbers[w] {
 			continue
 		}
@@ -100,6 +104,17 @@ func (it Item) SameSubject(oldTitle string) bool {
 		if title[w] || said[w] {
 			kept++
 		}
+	}
+	fresh := numberSet(it.Title)
+	for w := range title {
+		if !old[w] && !fresh[w] {
+			added++
+		}
+	}
+	// "Devolução de violão" e "Devolução de contrabaixo": uma palavra trocada só é a mesma regra se o pedido fala em mudança.
+	// Sem número no título, a palavra trocada é o próprio valor: "grava no Cassandra" e "grava no ClickHouse".
+	if len(numbers) > 0 && kept < total && added > 0 && !changeWords.MatchString(withoutAccent.Replace(strings.ToLower(it.said()))) {
+		return false
 	}
 	return kept*2 > total
 }
@@ -123,7 +138,7 @@ func withUnits(text string) map[string]bool {
 }
 
 func plainNumber(n string) string {
-	return strings.ReplaceAll(zeroDecimals.ReplaceAllString(thousands.ReplaceAllString(n, "$1"), ""), ",", ".")
+	return strings.ReplaceAll(zeroDecimals.ReplaceAllString(thousands.ReplaceAllString(n, "$1"), "$1"), ",", ".")
 }
 
 func numberSet(text string) map[string]bool {

@@ -31,6 +31,8 @@ func TestDictated(t *testing.T) {
 		"decimal de outra taxa":        {"ADD", "Multa de 7% no atraso", "Multa de 7% no atraso (TAXA = 0.08).", "a multa no atraso é de 7%", SourceRequest, "", 0.9, false},
 		"segundos em ms":               {"ADD", "Timeout de 10 segundos", "Timeout de 10 segundos (10000 ms).", "o timeout é de 10 segundos", SourceRequest, "", 0.9, true},
 		"mil por extenso":              {"ADD", "Limite diário de R$ 20.000", "Limite diário de R$ 20.000.", "o limite diário é de 20 mil", SourceRequest, "", 0.9, true},
+		"decimal com zero no fim":      {"ADD", "Gorjeta sugerida de 10%", "Gorjeta de 10% (GORJETA = 0.10).", "a gorjeta sugerida é de 10%", SourceRequest, "", 0.9, true},
+		"mesmo prazo de outro produto": {"SUPERSEDE", "Devolução de contrabaixo em até 25 dias", "Até 25 dias.", "a devolução de contrabaixo é aceita até 25 dias depois da compra", SourceRequest, "Devolução de violão em até 25 dias", 0.9, false},
 	} {
 		it := Item{Op: c.op, Title: c.title, Body: c.body, Confidence: c.confidence, Evidence: []Evidence{{Source: c.source, Quote: c.said}}}
 		e := Episode{UserRequest: c.said}
@@ -42,8 +44,10 @@ func TestDictated(t *testing.T) {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
-	doubtful := Item{Op: "ADD", Doubtful: true, Title: "Prazo de 15 dias", Body: "Prazo de 15 dias.", Confidence: 0.9, Evidence: []Evidence{{SourceRequest, "prazo de 15 dias"}}}
-	if doubtful.Dictated(Episode{}) {
-		t.Error("alvo inventado entrou sozinho")
+	for said, want := range map[string]bool{"o prazo é de 15 dias": true, "o prazo agora é de 15 dias": false} {
+		doubtful := Item{Op: "ADD", Doubtful: true, Title: "Prazo de 15 dias", Body: "Prazo de 15 dias.", Confidence: 0.9, Evidence: []Evidence{{SourceRequest, said}}}
+		if got := doubtful.Dictated(Episode{}); got != want {
+			t.Errorf("alvo que não existe, %q: %v", said, got)
+		}
 	}
 }

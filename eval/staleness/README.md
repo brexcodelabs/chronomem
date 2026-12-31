@@ -15,7 +15,7 @@ Para escolher: `STALENESS_SUITE=regras`.
 
 **Segunda execução (31/12/2026, commit 89d25d6, US$ 0,70), com o aviso na própria regra:** antes da revisão, os valores obsoletos do ChronoMem caíram de 21 para 1. No fim, ChronoMem 37, com 3 obsoletos; ai-memory 34, com 1. Dos 3, dois vieram do revisor simulado, que recusava prova tirada da resposta do agente; o terceiro foi uma troca só no código que a extração descartou. Os dois pontos foram corrigidos depois dessa execução.
 
-**Execuções de 31/12/2026, antes e depois de a regra ditada valer na hora (US$ 2,48 no total).** "Antes" é antes de alguém aprovar; "decisões" é o que a pessoa teria de aprovar ou recusar.
+**Execuções de 31/12/2026, antes e depois de a regra ditada valer na hora (US$ 3,73 no total).** "Antes" é antes de alguém aprovar; "decisões" é o que a pessoa teria de aprovar ou recusar.
 
 | Conjunto | Versão | ChronoMem antes | ChronoMem no fim | Decisões | ai-memory antes | ai-memory no fim |
 |---|---|---|---|---|---|---|
@@ -23,8 +23,10 @@ Para escolher: `STALENESS_SUITE=regras`.
 | `dificil`, 40 | c618643 | 27 | 39 | 65 | 31 | 29 |
 | `regras`, 60 | 408d3c1 | 0 | 60 | 139 | 56 | 55 |
 | `regras`, 60 | c618643 | 39 | 60 | 56 | 59 | 57 |
+| `dificil`, 40 | 33da734 | 28 | 39 | 39 | 26 | 29 |
+| `regras`, 60 | 33da734 | 41 | 60 | 28 | 56 | 54 |
 
-O ChronoMem não deu nenhum valor obsoleto nessas quatro execuções; o ai-memory deu 3 no total. Das 351 regras ditadas que entraram sozinhas, nenhuma trouxe valor errado, mas 2 encerraram uma regra de outro assunto, porque o modelo deu às duas a mesma chave. As mudanças retidas sem necessidade tinham três causas: confiança baixa do modelo em pedido claro, "5%" no pedido com 0.05 no código e contradição marcada em mudança que o pedido dizia. As três causas e o encerramento indevido foram corrigidos depois.
+O ChronoMem não deu nenhum valor obsoleto nessas seis execuções; o ai-memory deu 7 no total. Das 749 regras ditadas que entraram sozinhas, nenhuma trouxe valor errado, mas 3 encerraram uma regra de outro assunto, porque o modelo deu às duas a mesma chave. Na versão c618643, as mudanças retidas sem necessidade tinham três causas: confiança baixa do modelo em pedido claro, "5%" no pedido com 0.05 no código e contradição marcada em mudança que o pedido dizia. As três causas foram corrigidas na 33da734, e o encerramento indevido, depois dela; falta medir.
 
 ## O que roda
 
