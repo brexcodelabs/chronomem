@@ -45,5 +45,6 @@ jobs:
           mkdir -p deploy/secrets
           touch deploy/secrets/{db_password,db_app_password,review_key,tunnel_token}
           CHRONOMEM_VERSION=ci CHRONOMEM_PUBLIC_URL=https://exemplo.invalid docker compose -f deploy/docker-compose.yml config --quiet
+          CHRONOMEM_VERSION=ci CHRONOMEM_PUBLIC_URL=https://exemplo.invalid docker compose -f deploy/docker-compose.dokploy.yml config --quiet
           docker build -q --build-arg VERSION=ci .
           bash -n deploy/backup/*.sh clients/claude-code/mcp.sh

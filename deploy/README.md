@@ -35,7 +35,19 @@ Use `docker-compose.dokploy.yml` no lugar dos passos acima. O Traefik do painel 
 3. Em Domains, aponte o domínio para o serviço `chronomem-app`, porta 8080, com HTTPS.
 4. Publique. A migração roda sozinha antes do servidor.
 
-Nos outros passos deste guia, troque `app` por `chronomem-app`, `db` por `chronomem-db` e `migrate` por `chronomem-migrate`. Os scripts de `backup/` ainda usam os nomes do Compose padrão.
+Nos outros passos deste guia, troque `app` por `chronomem-app`, `db` por `chronomem-db` e `migrate` por `chronomem-migrate`.
+
+Este Compose ainda não recebe a `review_key` nem a chave do OpenRouter: a captura funciona, e o painel de revisão e a extração ficam desligados.
+
+Para a cópia de segurança, acrescente a `/etc/chronomem/backup.env` o nome do serviço do banco e o App Name do serviço no painel:
+
+```bash
+CHRONOMEM_DB_SERVICE=chronomem-db
+COMPOSE_PROJECT_NAME=nome-do-app-no-dokploy
+COMPOSE_FILE=docker-compose.dokploy.yml
+CHRONOMEM_VERSION=backup
+CHRONOMEM_PUBLIC_URL=https://mem.exemplo.com
+```
 
 ## 2. Ligar uma máquina
 
