@@ -92,7 +92,7 @@ docker compose run --build --rm run
 docker compose down -v
 ```
 
-Para medir só as frases ditadas de `phrases.json`, sem banco e sem ai-memory (42 frases, cada uma extraída o número de vezes pedido em `-frases`):
+Para medir só as frases ditadas de `phrases.json`, sem banco e sem ai-memory (46 frases, cada uma extraída o número de vezes pedido em `-frases`):
 
 ```bash
 docker build -t staleness -f eval/staleness/Dockerfile .   # na raiz do repositório

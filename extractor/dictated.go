@@ -22,9 +22,9 @@ var (
 	zeroDecimals = regexp.MustCompile(`[.,]0+$|([.,]\d*[1-9])0+$`) // 15,00 é 15 e 0.10 é 0.1
 	withUnit     = regexp.MustCompile(`(\d+(?:[.,]\d+)*)\s*(%|por cento|mil\b|segundos?\b|minutos?\b|horas?\b)`)
 	// Contradição só vira troca quando o pedido diz que o valor mudou. Sem isso pode ser citação de um valor antigo.
-	changeWords = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|amos)|troqu(e|em)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|sobe|cai(u|em|ram)? (para|pra|a)|limit(a|ou)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar|am)|desfa(z|ca|zer)|revert(a|e|er)|liber(a|e|ar|ou)|ped(iu|iram)|exigi(u|ram)|substitu(i|a|ir|iu)|ninguem mais|nao \w+ mais|como (era|estava)( antes)?)\b`)
+	changeWords = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|amos)|troqu(e|em)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|sobe|cai(u|em|ram)? (para|pra|a)|limit(a|ou)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar|am)|desfa(z|ca|zer)|revert(a|e|er)|liber(a|e|ar|ou)|ped(iu|iram)|exigi(u|ram)|substitu(i|a|ir|iu)|mov(a|er|eu|emos)|migr(a|ou|ar|e|amos)|ninguem mais|nao \w+ mais|como (era|estava)( antes)?)\b`)
 	// Mais forte que "agora": o pedido fala em pôr uma coisa no lugar de outra.
-	swapWords     = regexp.MustCompile(`\b(troc(a|ou|ar|amos)|troqu(e|em)|substitu(i|a|ir|iu)|migr(a|ou|ar|e|amos)|em vez de|no lugar de)\b`)
+	swapWords     = regexp.MustCompile(`\b(troc(a|ou|ar|amos)|troqu(e|em)|substitu(i|a|ir|iu)|mov(a|er|eu|emos)|migr(a|ou|ar|e|amos)|em vez de|no lugar de)\b`)
 	hedgeWords    = regexp.MustCompile(`\?|\b(talvez|acho|achei|sera que|e se|quem sabe|nao sei)\b`)
 	wordSeparator = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
