@@ -153,6 +153,11 @@ const wouldReplace = `SELECT o.title, coalesce(o.topic_id = n.similar_topic, fal
 	        OR (o.topic_id = n.similar_topic AND o.scope_key = n.scope_key))`
 
 func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
+	if j.Unproven {
+		if known, err := j.repeats(ctx, tx, item); err != nil || known {
+			return err
+		}
+	}
 	dictated := !j.Unproven && item.Dictated(j.Episode)
 	if !dictated && !j.Unproven {
 		item, dictated = item.Ordered(j.Episode)
@@ -194,6 +199,11 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 			return err
 		}
 	}
+	if item.Op != "CONFIRM" && !j.Unproven {
+		if _, err := tx.Exec(ctx, `SELECT absorb_claims($1, $2)`, *lineage, j.EpisodeID); err != nil {
+			return fmt.Errorf("retirar a cópia que o agente registrou: %w", err)
+		}
+	}
 	if dictated {
 		rows, err := tx.Query(ctx, wouldReplace, *lineage)
 		if err != nil {
@@ -218,6 +228,26 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 		}
 	}
 	return nil
+}
+
+// repeats diz se o agente só registrou de novo uma regra que já vale ou já espera, com os mesmos números.
+func (j *Job) repeats(ctx context.Context, tx pgx.Tx, item extractor.Item) (bool, error) {
+	rows, err := tx.Query(ctx, `SELECT m.title, m.body FROM memory_items m JOIN topics t ON t.id = m.topic_id
+		 WHERE m.project_id = $1 AND upper_inf(m.recorded_during) AND (m.ref = $3 OR t.key = $2)
+		   AND ((m.status = 'active' AND m.valid_during @> now()) OR m.status = 'pending_approval')`, j.ProjectID, item.TopicKey, item.TargetRef)
+	if err != nil {
+		return false, fmt.Errorf("procurar regra repetida: %w", err)
+	}
+	facts, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Title, Body string }])
+	if err != nil {
+		return false, fmt.Errorf("procurar regra repetida: %w", err)
+	}
+	for _, f := range facts {
+		if item.Repeats(f.Title, f.Body, j.OccurredAt) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // PostponeEpisode devolve o episódio à fila. Sem counted, a tentativa não pesa no limite: a culpa não é do episódio.

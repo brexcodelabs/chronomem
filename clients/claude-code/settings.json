@@ -9,6 +9,15 @@
     "Stop": [
       { "hooks": [{ "type": "command", "command": "chronomem", "args": ["hook", "claude-code", "turn-end"], "timeout": 10 }] }
     ],
+    "StopFailure": [
+      { "hooks": [{ "type": "command", "command": "chronomem", "args": ["hook", "claude-code", "turn-cut"], "timeout": 10 }] }
+    ],
+    "Interrupt": [
+      { "hooks": [{ "type": "command", "command": "chronomem", "args": ["hook", "claude-code", "turn-cut"], "timeout": 10 }] }
+    ],
+    "SubagentStart": [
+      { "hooks": [{ "type": "command", "command": "chronomem", "args": ["hook", "claude-code", "subagent-start"], "timeout": 3 }] }
+    ],
     "PreCompact": [
       { "hooks": [{ "type": "command", "command": "chronomem", "args": ["hook", "claude-code", "flush"], "timeout": 5 }] }
     ],

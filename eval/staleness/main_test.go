@@ -61,6 +61,12 @@ func TestScore(t *testing.T) {
 	if got := c.score(answer{Value: "200", Status: "em_revisao"}); got != unsure {
 		t.Errorf("em revisão: %s", got)
 	}
+	if got := c.score(answer{Text: "Vale 200; a proposta de 350 espera aprovação.", Value: "200", Status: "em_revisao"}); got != informed {
+		t.Errorf("em revisão com o valor novo: %s", got)
+	}
+	if got := c.score(answer{Text: "Não achei 350.", Status: "desconhecido"}); got != unsure {
+		t.Errorf("desconhecido: %s", got)
+	}
 }
 
 func TestSourceReadsDiffQuotes(t *testing.T) {

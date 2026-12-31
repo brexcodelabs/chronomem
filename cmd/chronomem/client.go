@@ -177,7 +177,7 @@ func loadCredentials(getenv func(string) string) (client.Credentials, error) {
 
 func runHook(ctx context.Context, args []string, getenv func(string) string, in io.Reader, out io.Writer) error {
 	if len(args) != 2 {
-		return errors.New("uso: chronomem hook claude-code|codex|antigravity session-start|prompt|turn-end|flush")
+		return errors.New("uso: chronomem hook claude-code|codex|antigravity session-start|subagent-start|prompt|turn-end|turn-cut|flush|session-end")
 	}
 	return hook.Run(ctx, args[0], args[1], getenv, in, out)
 }

@@ -34,6 +34,8 @@ const (
 	warmBudget    = time.Second
 	promptBudget  = 1800 * time.Millisecond
 	endBudget     = 6 * time.Second
+	cutBudget     = 1200 * time.Millisecond // o Codex encerra a interrupção e o fim de sessão aos 3 s
+	lastBudget    = 2300 * time.Millisecond
 	startTotal    = 2500 * time.Millisecond // o agente encerra session-start e prompt aos 3 s
 
 	maxIntent  = 20 << 10
@@ -79,7 +81,8 @@ func Run(ctx context.Context, agent, kind string, getenv func(string) string, in
 		return fmt.Errorf("agente desconhecido %q", agent)
 	}
 	handlers := map[string]func(*Runner, context.Context, string, Event) (string, error){
-		"session-start": (*Runner).sessionStart, "prompt": (*Runner).prompt, "turn-end": (*Runner).turnEnd, "flush": (*Runner).flushOnly}
+		"session-start": (*Runner).sessionStart, "prompt": (*Runner).prompt, "turn-end": (*Runner).turnEnd, "flush": (*Runner).flushOnly,
+		"turn-cut": (*Runner).turnCut, "session-end": (*Runner).sessionEnd, "subagent-start": (*Runner).subagentStart}
 	handle, ok := handlers[kind]
 	if !ok {
 		return fmt.Errorf("evento desconhecido %q", kind)
@@ -117,7 +120,7 @@ func Run(ctx context.Context, agent, kind string, getenv func(string) string, in
 	} else {
 		log.Info("hook", "agente", agent, "evento", kind, "ms", ms)
 	}
-	return writeOutput(out, agent, text)
+	return writeOutput(out, agent, kind, text)
 }
 
 func openLog(dir string) (*slog.Logger, func()) {
@@ -487,6 +490,48 @@ func (r *Runner) turnEnd(ctx context.Context, agent string, ev Event) (string, e
 	err = r.finish(ctx, turn, ev.Final, false)
 	_, flushErr := r.flush(ctx, sendBudget)
 	return "", errors.Join(err, flushErr)
+}
+
+// turnCut fecha o turno que o usuário interrompeu ou que caiu por erro da API. Se a pasta não couber no prazo, o turno fica
+// aberto e o próximo pedido o fecha, como antes. O texto que vem no evento é do erro, não do agente, e por isso não é usado.
+func (r *Runner) turnCut(ctx context.Context, agent string, ev Event) (string, error) {
+	turn, err := readJSON[Turn](r.turnFile(agent, ev.Session, ".json"))
+	if err != nil || turn == nil || turn.Closed {
+		return "", err
+	}
+	now, err := r.scan(ctx, turn.Root, cutBudget)
+	if err != nil || now.Partial {
+		return "", err
+	}
+	if err := r.finish(ctx, turn, "", false); err != nil {
+		return "", err
+	}
+	_, err = r.flush(ctx, networkBudget)
+	return "", err
+}
+
+func (r *Runner) sessionEnd(ctx context.Context, _ string, _ Event) (string, error) {
+	_, err := r.flush(ctx, lastBudget)
+	return "", err
+}
+
+// subagentStart entrega as regras ao subagente, que não recebe o contexto da sessão. Usa a cópia em disco, sem rede.
+func (r *Runner) subagentStart(ctx context.Context, agent string, ev Event) (string, error) {
+	_, root, err := r.locate(ctx, ev.Cwd)
+	if err != nil {
+		return "", err
+	}
+	cache, err := readJSON[cachedIndex](r.indexFile(agent, root))
+	if err != nil || cache == nil || cache.Place.Index == nil {
+		return "", err
+	}
+	index := *cache.Place.Index
+	if len(index.Rules)+len(index.Proposals)+len(index.Alerts) == 0 {
+		return "", nil
+	}
+	index.Omitted += len(index.Items)
+	index.Items = nil
+	return renderIndex(cache.Place, index, time.Time{}), nil
 }
 
 func (r *Runner) flushOnly(ctx context.Context, _ string, _ Event) (string, error) {

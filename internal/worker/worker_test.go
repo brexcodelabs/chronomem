@@ -675,3 +675,65 @@ func TestClaudeProvider(t *testing.T) {
 		t.Errorf("pausa = %q", w.Paused())
 	}
 }
+
+// O que aconteceu no primeiro uso real: o agente registrou pelo MCP a regra que o usuário tinha acabado de ditar.
+func TestAgentRecordsWhatUserDictated(t *testing.T) {
+	const said = "a partir de agora, a multa por atraso é de 2%"
+	today := time.Now().Format("02/01/2006")
+	claim := item{"topic_key": "financeiro.multa-atraso", "title": "Multa por atraso de 2%", "body": "A multa por atraso de pagamento é de 2%.", "evidence": quote("pedido", said)}
+	own := item{"topic_key": "financeiro.multa-atraso", "title": "Multa por atraso de 2%", "body": "A multa por atraso é de 2%. O valor passa a valer a partir de " + today + ".",
+		"valid_from": time.Now().Format(time.DateOnly), "evidence": quote("pedido", said)}
+	record := func(t *testing.T, f *storetest.Fixture, key string) {
+		t.Helper()
+		if _, _, err := f.Store.RecordDecision(t.Context(), f.Session, f.ID, key, "Multa por atraso passa a ser de 2%", said); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(t *testing.T, f *storetest.Fixture) {
+		t.Helper()
+		pending, err := f.Store.Proposals(t.Context())
+		if err != nil || len(pending) != 0 {
+			t.Errorf("para decidir: %+v, %v", pending, err)
+		}
+		items, err := f.Store.ActiveItems(t.Context())
+		if err != nil || len(items) != 1 || !items[0].Recent || items[0].FromCode {
+			t.Errorf("valendo: %+v, %v", items, err)
+		}
+	}
+	for name, skew := range map[string]time.Duration{"relógio certo": 0, "relógio da máquina atrasado": -3 * time.Minute} {
+		t.Run(name, func(t *testing.T) {
+			f, model, w := setup(t)
+			model.answer = says(t, claim)
+			record(t, f, "decisao-1")
+			w.step(t.Context())
+			model.answer = says(t, own)
+			f.Turn(t, store.Episode{UserIntent: said, AssistantFinal: "Anotado.", OccurredAt: time.Now().Add(skew)})
+			w.step(t.Context())
+			check(t, f)
+			model.answer = says(t, claim) // em outro turno, o agente registra de novo
+			record(t, f, "decisao-2")
+			w.step(t.Context())
+			check(t, f)
+		})
+	}
+	t.Run("texto igual", func(t *testing.T) {
+		f, model, w := setup(t)
+		model.answer = says(t, claim)
+		record(t, f, "decisao-1")
+		w.step(t.Context())
+		f.Turn(t, store.Episode{UserIntent: said, OccurredAt: time.Now()})
+		w.step(t.Context())
+		check(t, f)
+	})
+	t.Run("decisão que não está no pedido", func(t *testing.T) {
+		f, model, w := setup(t)
+		model.answer = says(t, item{"topic_key": "financeiro.multa-atraso", "title": "Multa por atraso de 2%", "body": "Multa de 2%.", "evidence": quote("pedido", "vamos de 2% na multa por atraso")})
+		if _, _, err := f.Store.RecordDecision(t.Context(), f.Session, f.ID, "d", "Multa de 2%", "vamos de 2% na multa por atraso"); err != nil {
+			t.Fatal(err)
+		}
+		w.step(t.Context())
+		if pending, err := f.Store.Proposals(t.Context()); err != nil || len(pending) != 1 {
+			t.Errorf("deveria esperar a pessoa: %+v, %v", pending, err)
+		}
+	})
+}

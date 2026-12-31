@@ -171,8 +171,10 @@ type placeResponse struct {
 type sessionResponse struct {
 	Ctx string `json:"ctx"`
 	placeResponse
-	Index   *indexOutput          `json:"index,omitempty"`   // ausente quando a cópia do cliente ainda vale
-	Anchors []store.WatchedAnchor `json:"anchors,omitempty"` // trechos que a máquina confere; acompanham o índice
+	// WaitingTurns vai sempre: um turno na fila não muda o epoch do índice.
+	WaitingTurns int                   `json:"waiting_turns"`
+	Index        *indexOutput          `json:"index,omitempty"`   // ausente quando a cópia do cliente ainda vale
+	Anchors      []store.WatchedAnchor `json:"anchors,omitempty"` // trechos que a máquina confere; acompanham o índice
 }
 
 func toPlaceResponse(p store.Place) placeResponse {
@@ -236,13 +238,17 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		}
 		unchanged = !moved
 	}
+	if out.WaitingTurns, err = s.store.WaitingTurns(r.Context(), sess); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	if !unchanged {
 		index, err := s.store.Index(r.Context(), sess)
 		if err != nil {
 			s.fail(w, r, err)
 			return
 		}
-		full := toIndexOutput(sess, index)
+		full := toIndexOutput(sess, index, out.WaitingTurns)
 		out.Index = &full
 		if out.Anchors, err = s.store.WatchedAnchors(r.Context(), sess, id); err != nil {
 			s.fail(w, r, err)

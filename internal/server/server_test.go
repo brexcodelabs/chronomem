@@ -382,6 +382,10 @@ func TestPendingChangeIsVisibleInLargeMemory(t *testing.T) {
 	if !strings.Contains(alerts, "viagem.bagagem") || !strings.Contains(alerts, "frete.prazo-expresso") {
 		t.Errorf("mudança pendente fora dos alertas: %s", alerts)
 	}
+	proposal := map[string]string{"bagagem": "28 kg", "frete expresso": "21 reais"}
+	if shown := fmt.Sprint(index["proposals"]); !strings.Contains(shown, "28 kg") || !strings.Contains(shown, "21 reais") {
+		t.Errorf("índice sem o valor proposto: %s", shown)
+	}
 	for query, stale := range map[string]string{"bagagem": "23 kg", "frete expresso": "24 reais"} {
 		found, problem := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": query})
 		items, _ := found["items"].([]any)
@@ -400,10 +404,80 @@ func TestPendingChangeIsVisibleInLargeMemory(t *testing.T) {
 		if line["pending_change"] != true {
 			t.Errorf("linha do tempo sem aviso: %v", line)
 		}
+		for name, out := range map[string]map[string]any{"mem_search": found, "mem_get": got, "mem_timeline": line} {
+			if !strings.Contains(fmt.Sprint(out["proposals"]), proposal[query]) {
+				t.Errorf("%s sem o valor proposto: %v", name, out["proposals"])
+			}
+		}
 	}
 	other, _ := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": "produto 07 repõe"})
 	if strings.Contains(fmt.Sprint(other), "pending_change:true") {
 		t.Errorf("aviso em regra sem mudança: %v", other)
+	}
+}
+
+// O agente vê o valor proposto só quando há prova dele, e nunca um mais velho que o vigente.
+func TestProposalsShownToAgent(t *testing.T) {
+	f := start(t)
+	token := f.token(t, "maquina-a", "claude_code")
+	project := f.session(t, token, "s1", "/work/loja", nil)["project_id"].(string)
+	f.rule(t, project, "frete.valor", "Frete custa 24 reais", "O frete custa 24 reais.", "2026-05-01")
+	propose := `SELECT propose_item($1, $2, NULL, 'BUSINESS_RULE', $3, $3, NULL, $4::trust_origin, 0.9, $5::timestamptz)`
+	f.exec(t, propose, project, "frete.valor", "Frete custa 11 reais", "user_prompt", "2026-04-01")
+	f.exec(t, propose, project, "troca.prazo", "Troca em até 30 dias", "user_prompt", "2026-06-01")
+	f.exec(t, propose, project, "troca.prazo", "Troca em até 45 dias", "code_diff", "2026-06-02")
+	f.exec(t, propose, project, "brinde.valor", "Brinde acima de 90 reais", "assistant_claim", "2026-06-01")
+
+	mc := f.connect(t, token)
+	index, problem := call(t, mc, "mem_index", map[string]any{"cwd": "/work/loja"})
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	shown := fmt.Sprint(index["proposals"])
+	if !strings.Contains(shown, "45 dias") || strings.Contains(shown, "30 dias") || strings.Contains(shown, "11 reais") || strings.Contains(shown, "90 reais") {
+		t.Errorf("propostas do índice: %s", shown)
+	}
+	if strings.Contains(fmt.Sprint(index["rules"], index["items"]), "45 dias") {
+		t.Error("proposta entrou como fato vigente")
+	}
+	found, problem := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": "qual o prazo de troca?"})
+	if problem != "" || !strings.Contains(fmt.Sprint(found["proposals"]), "45 dias") || strings.Contains(fmt.Sprint(found["items"]), "45 dias") {
+		t.Errorf("busca: %v %s", found, problem)
+	}
+	ref := found["proposals"].([]any)[0].(map[string]any)["ref"]
+	got, problem := call(t, mc, "mem_get", map[string]any{"ctx": index["ctx"], "refs": []any{ref, 99}})
+	if problem != "" || fmt.Sprint(got["not_found"]) != "[99]" || len(got["items"].([]any)) != 0 || !strings.Contains(fmt.Sprint(got["proposals"]), "45 dias") {
+		t.Errorf("mem_get: %v %s", got, problem)
+	}
+}
+
+// Com a extração parada, o pedido do usuário continua achável, marcado como não processado.
+func TestWaitingTurnsAreSearchable(t *testing.T) {
+	f := start(t)
+	token := f.token(t, "maquina-a", "claude_code")
+	project := f.session(t, token, "s1", "/work/loja", nil)["project_id"].(string)
+	add := `INSERT INTO episodes (project_id, module_id, agent, idempotency_key, occurred_at, user_intent, intent_pasted, state)
+		SELECT $1, id, 'claude_code', $2, now(), $3, $4, $5::episode_state FROM project_modules WHERE project_id = $1`
+	f.exec(t, add, project, "a", strings.Repeat("ajuste o rodapé da página inicial. ", 30)+"a garantia estendida cobre 18 meses", false, "queued")
+	f.exec(t, add, project, "b", "a garantia estendida cobre 99 meses", true, "queued")
+	f.exec(t, add, project, "mcp:c", "a garantia estendida cobre 77 meses", false, "queued")
+	f.exec(t, add, project, "d", "a garantia estendida cobre 55 meses", false, "extracted")
+
+	if again := f.session(t, token, "s2", "/work/loja", nil); again["waiting_turns"] != 1.0 {
+		t.Errorf("início da sessão = %v", again["waiting_turns"])
+	}
+	mc := f.connect(t, token)
+	index, _ := call(t, mc, "mem_index", map[string]any{"cwd": "/work/loja"})
+	found, problem := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": "garantia estendida"})
+	turns, _ := found["waiting_turns"].([]any)
+	if problem != "" || fmt.Sprint(index["waiting_turns"]) != "1" || len(turns) != 1 {
+		t.Fatalf("índice %v, busca %v %s", index["waiting_turns"], found, problem)
+	}
+	if text := turns[0].(map[string]any)["request"].(string); !strings.Contains(text, "18 meses") || len([]rune(text)) > 600 {
+		t.Errorf("trecho: %q", text)
+	}
+	if other, _ := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": "boleto"}); len(other["waiting_turns"].([]any)) != 0 {
+		t.Errorf("trecho sem relação: %v", other)
 	}
 }
 
