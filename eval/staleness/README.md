@@ -27,8 +27,17 @@ Para escolher: `STALENESS_SUITE=regras`.
 | `regras`, 60 | 33da734 | 41 | 60 | 28 | 56 | 54 |
 | `dificil`, 40 | 2bc3f00 | 28 | 38 | 21 | 31 | 30 |
 | `regras`, 60 | 2bc3f00 | 46 | 60 | 20 | 57 | 57 |
+| `dificil`, 40 | eae4dad | 30 | 39 | 11 | 34 | 31 |
+| `regras`, 60 | eae4dad | 42 | 60 | 21 | 56 | 54 |
+| `dificil`, 40 | 0124799 | 28 | 39 | 28 | 32 | 30 |
+| `regras`, 60 | 0124799 | 40 | 58 | 24 | 54 | 53 |
+| `dificil`, 40 | ef20407 | 29 | 40 | 21 | 34 | 35 |
+| `dificil`, 40 | 4376427 | 30 | 39 | 14 | 26 | 27 |
+| `regras`, 60 | 4376427 | 56 | 60 | 9 | 58 | 58 |
 
-Nas oito execuções, o ChronoMem deu 2 respostas obsoletas, do mesmo caso; o ai-memory, 10. A do ChronoMem veio de um item que o modelo devolveu sem prova e a conferência descartou; depois da 2bc3f00, o servidor procura a prova no turno, e isso só foi testado com respostas prontas. Das 1.172 regras ditadas que entraram sozinhas, nenhuma trouxe valor errado, mas 3 encerraram uma regra de outro assunto, porque o modelo deu às duas a mesma chave. Na versão c618643, as mudanças retidas sem necessidade tinham três causas: confiança baixa do modelo em pedido claro, "5%" no pedido com 0.05 no código e contradição marcada em mudança que o pedido dizia. As três causas foram corrigidas na 33da734, e o encerramento indevido, na 2bc3f00, em que não ocorreu nenhum.
+As execuções a partir da eae4dad custaram US$ 4,47. Na 0124799, o ChronoMem deu 1 resposta obsoleta: o modelo confirmou "2 dias" citando "por 5 dias". Isso foi corrigido na 4376427, que não deu nenhuma. Na 4376427, 2 aprovações do conjunto `dificil` encerraram a regra de outro produto, porque o modelo pôs as duas no mesmo assunto; a correção é a 96f5325. Até ali, o teste não mandava ao ai-memory o `structuredPatch` da edição, que o Claude Code envia; isso pode ter prejudicado o ai-memory. Os casos foram vistos enquanto as regras eram ajustadas, então a nota do ChronoMem tende a ser otimista.
+
+Nas oito primeiras execuções, o ChronoMem deu 2 respostas obsoletas, do mesmo caso; o ai-memory, 10. A do ChronoMem veio de um item que o modelo devolveu sem prova e a conferência descartou; depois da 2bc3f00, o servidor procura a prova no turno, e isso só foi testado com respostas prontas. Das 1.172 regras ditadas que entraram sozinhas, nenhuma trouxe valor errado, mas 3 encerraram uma regra de outro assunto, porque o modelo deu às duas a mesma chave. Na versão c618643, as mudanças retidas sem necessidade tinham três causas: confiança baixa do modelo em pedido claro, "5%" no pedido com 0.05 no código e contradição marcada em mudança que o pedido dizia. As três causas foram corrigidas na 33da734, e o encerramento indevido, na 2bc3f00, em que não ocorreu nenhum.
 
 ## O que roda
 

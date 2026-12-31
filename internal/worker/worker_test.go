@@ -255,7 +255,9 @@ func TestDictatedWaitsOnSimilarTopic(t *testing.T) {
 	for _, c := range []struct{ topic, title, said, want string }{
 		{"cobranca.multa", "Multa por atraso de 2%", "a multa por atraso é de 2%", "1"},
 		{"cobranca.multas", "Multa por atraso de 5%", "a multa por atraso agora é 5%", "1"},
-		{"cobranca.multa-b", "Boleto vence em 10 dias", "o boleto vence em 10 dias", "2"},
+		{"estoque.reposicao-iogurte", "Reposição de iogurte abaixo de 5 unidades", "a reposição de iogurte é abaixo de 5 unidades", "2"},
+		{"estoque.reposicao-iogurtes", "Reposição de mel abaixo de 9 unidades", "a reposição de mel é abaixo de 9 unidades", "3"},
+		{"cobranca.multa-b", "Boleto vence em 10 dias", "o boleto vence em 10 dias", "4"},
 	} {
 		model.answer = says(t, item{"topic_key": c.topic, "title": c.title, "body": c.title + ".", "evidence": quote("pedido", c.said)})
 		f.Turn(t, store.Episode{UserIntent: c.said, AssistantFinal: "feito"})
@@ -263,6 +265,47 @@ func TestDictatedWaitsOnSimilarTopic(t *testing.T) {
 		if got := f.Text(t, `SELECT count(*)::text FROM memory_items WHERE status = 'active' AND upper_inf(recorded_during)`); got != c.want {
 			t.Errorf("%s: %s valendo", c.title, got)
 		}
+	}
+}
+
+// Decisão de 31/12/2026: a pessoa mandou mudar e o número está no código. Entra valendo e pode ser desfeita; sem a ordem, espera.
+func TestOrderedChange(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	const active = `SELECT string_agg(title, ' | ') FROM memory_items WHERE status = 'active' AND upper_inf(recorded_during) AND valid_during @> now()`
+	model.answer = says(t, item{"title": "Taxa de serviço de 5%", "body": "Taxa de serviço de 5%.", "evidence": quote("pedido", "a taxa de serviço é de 5%")})
+	f.Turn(t, store.Episode{UserIntent: "a taxa de serviço é de 5%", AssistantFinal: "feito"})
+	w.step(ctx)
+	diff := "--- a/t.ts\n+++ b/t.ts\n@@ -1 +1 @@\n-const TAXA = 0.05\n+const TAXA = 0.07\n"
+	model.answer = says(t, item{"op": "CONTRADICTS", "target_ref": 1, "title": "Taxa de serviço de 7%", "body": "Taxa de serviço de 7%.", "confidence": 0.7, "evidence": quote("diff", "const TAXA = 0.07")})
+	for _, c := range []struct {
+		said, want string
+		pasted     bool
+	}{
+		{"melhora a tela da taxa de serviço", "Taxa de serviço de 5%", false},
+		{"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", true},
+		{"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 7%", false},
+	} {
+		for _, id := range strings.Fields(strings.ReplaceAll(f.Text(t, `SELECT string_agg(id::text, ' ') FROM memory_items WHERE status = 'pending_approval'`), "NULL", "")) {
+			if err := f.Store.Reject(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.Turn(t, store.Episode{UserIntent: c.said, IntentPasted: c.pasted, Diff: diff, AssistantFinal: "feito"})
+		w.step(ctx)
+		if got := f.Text(t, active); got != c.want {
+			t.Errorf("%q, colado %v: vigente = %s", c.said, c.pasted, got)
+		}
+	}
+	items, err := f.Store.ActiveItems(ctx)
+	if err != nil || len(items) != 1 || !items[0].FromCode || !items[0].Recent || items[0].NeedsReview {
+		t.Fatalf("painel = %+v, %v", items, err)
+	}
+	if err := f.Store.Undo(ctx, items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Text(t, active); got != "Taxa de serviço de 5%" {
+		t.Errorf("depois de desfazer = %s", got)
 	}
 }
 
@@ -553,6 +596,40 @@ func TestAppRoleCannotBypass(t *testing.T) {
 		if _, err := conn.Exec(t.Context(), sql); err == nil {
 			t.Errorf("deveria ser negado: %s", sql)
 		}
+	}
+}
+
+// Aprovar a regra de um produto não pode encerrar a de outro que o modelo pôs no mesmo assunto.
+func TestApprovalKeepsOtherProduct(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	const said = "a devolução de flauta é aceita até 22 dias"
+	first := item{"topic_key": "devolucao.prazo-flauta", "title": "Devolução de flauta aceita em até 22 dias", "body": "Até 22 dias.",
+		"evidence": quote("pedido", said)}
+	for i, step := range []struct {
+		said string
+		item item
+	}{
+		{said, first},
+		{"a devolução de pandeiro é aceita até 22 dias depois da compra", item{"op": "CONFIRM", "target_ref": 1, "topic_key": "devolucao.prazo-flauta", "title": first["title"], "body": "Até 22 dias.",
+			"evidence": quote("pedido", "a devolução de pandeiro é aceita até 22 dias depois da compra")}},
+	} {
+		e := turn
+		e.Key, e.UserIntent, e.OccurredAt = "produto-"+strings.Repeat("x", i+1), step.said, turn.OccurredAt.Add(time.Duration(i)*time.Hour)
+		model.answer = says(t, step.item)
+		f.Turn(t, e)
+		w.step(ctx)
+	}
+	pending, err := f.Store.Proposals(ctx)
+	if err != nil || len(pending) != 1 || pending[0].SimilarTopic == nil {
+		t.Fatalf("propostas = %+v, %v", pending, err)
+	}
+	if err := f.Store.Approve(ctx, pending[0].ID, time.Time{}, false); err != nil {
+		t.Fatal(err)
+	}
+	items, err := f.Store.ActiveItems(ctx)
+	if err != nil || len(items) != 2 || items[0].Until != nil || items[1].Until != nil {
+		t.Errorf("itens = %+v, %v", items, err)
 	}
 }
 

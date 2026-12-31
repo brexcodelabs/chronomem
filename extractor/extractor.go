@@ -75,6 +75,8 @@ type Item struct {
 	Doubtful bool `json:"-"`
 	// Unquoted marca o item sem citação do modelo, com a prova achada pela conferência. Pode ser um fato inventado que coincide num número.
 	Unquoted bool `json:"-"`
+	// Commanded marca a mudança que o pedido manda fazer sem dizer o valor.
+	Commanded bool `json:"-"`
 }
 
 type Extraction struct {
@@ -246,7 +248,7 @@ func (it Item) verify(e Episode) (Item, error) {
 		it.Op, it.TargetRef, it.Doubtful = "ADD", nil, true
 	}
 	it.Anchors = e.anchors(it.Anchors)
-	return it, nil
+	return it.checkConfirm(e).ownTopic(e), nil
 }
 
 // anchors guarda só trechos que o diff deixou no arquivo, já normalizados. Âncora ruim não derruba o item: ele só fica sem vigia.

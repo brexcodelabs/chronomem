@@ -36,6 +36,20 @@ func TestDictated(t *testing.T) {
 		"segundos em ms":               {"ADD", "Timeout de 10 segundos", "Timeout de 10 segundos (10000 ms).", "o timeout é de 10 segundos", SourceRequest, "", 0.9, true},
 		"mil por extenso":              {"ADD", "Limite diário de R$ 20.000", "Limite diário de R$ 20.000.", "o limite diário é de 20 mil", SourceRequest, "", 0.9, true},
 		"decimal com zero no fim":      {"ADD", "Gorjeta sugerida de 10%", "Gorjeta de 10% (GORJETA = 0.10).", "a gorjeta sugerida é de 10%", SourceRequest, "", 0.9, true},
+		"libera sem dizer que mudou":   {"CONTRADICTS", "Tutor leva no máximo 3 animais por consulta", "Até 3 animais por consulta.", "libera 3 animais por consulta", SourceRequest, "Tutor leva no máximo 2 animais por consulta", 0.8, true},
+		"nome trocado por outro":       {"SUPERSEDE", "Catálogo usa PostgreSQL como banco de dados", "O catálogo usa PostgreSQL.", "vamos trocar o banco do catálogo: agora usa PostgreSQL", SourceRequest, "Serviço de catálogo usa MongoDB", 0.9, true},
+		"nome novo sem falar em troca": {"SUPERSEDE", "Cache do catálogo usa Redis", "O cache do catálogo usa Redis.", "o cache do catálogo agora usa Redis", SourceRequest, "Serviço de catálogo usa MongoDB", 0.9, false},
+		"número por extenso":           {"SUPERSEDE", "Relatório de estoque roda a cada 1 hora", "Roda a cada 1 hora.", "o relatório de estoque agora roda uma vez por hora", SourceRequest, "Relatório de estoque roda a cada 6 horas", 0.9, true},
+		"número composto por extenso":  {"SUPERSEDE", "Relatório de estoque roda a cada 5 horas", "Roda a cada 5 horas.", "o relatório de estoque agora roda a cada vinte e cinco horas", SourceRequest, "Relatório de estoque roda a cada 6 horas", 0.9, false},
+		"hora no singular":             {"SUPERSEDE", "Chamado crítico com resposta em 1 hora", "Resposta em 1 hora.", "o contrato novo exige: chamado crítico tem resposta em 1 hora", SourceRequest, "Chamado crítico precisa de resposta em 2 horas", 0.9, true},
+		"nome de três letras":          {"SUPERSEDE", "Validação da API usa Zod", "A validação da API usa Zod.", "decisão final: a validação da api usa zod", SourceRequest, "Validação da API usa Yup", 0.9, true},
+		"nome curto não dito":          {"SUPERSEDE", "Validação da API usa Zod", "A validação da API usa Zod.", "arruma a validação da api", SourceRequest, "Validação da API usa Yup", 0.9, false},
+		"volta ao que era":             {"SUPERSEDE", "Só administrador pode excluir cliente", "Somente administrador contém a permissão de excluir.", "deu problema: volta a regra, só o administrador pode excluir cliente", SourceRequest, "Administrador e atendente podem excluir cliente", 0.9, true},
+		"desfaça":                      {"CONTRADICTS", "Pedido espera pagamento por 5 dias", "Espera 5 dias.", "desfaça a mudança: o pedido espera o pagamento por 5 dias, como antes", SourceRequest, "Pedido espera pagamento por 2 dias", 0.8, true},
+		"cai para":                     {"CONTRADICTS", "Retenção de 10% da entrada na desistência", "Retenção de 10%.", "a retenção da entrada na desistência cai para 10%", SourceRequest, "Retenção de 20% da entrada na desistência do comprador", 0.9, true},
+		"cai sem mudança":              {"CONTRADICTS", "Conexão refeita 3 vezes", "Refaz 3 vezes.", "quando a conexão cai refaz 3 vezes", SourceRequest, "Conexão refeita 5 vezes", 0.9, false},
+		"alguém pediu":                 {"CONTRADICTS", "Professor lança faltas até 4 dias após a aula", "Até 4 dias.", "a secretaria pediu 4 dias depois da aula", SourceRequest, "Professor lança faltas até 7 dias após a aula", 0.8, true},
+		"produto de três letras":       {"SUPERSEDE", "Reposição de mel abaixo de 9 unidades", "Abaixo de 9 unidades.", "a reposição de mel é abaixo de 9 unidades", SourceRequest, "Reposição de iogurte abaixo de 5 unidades", 0.9, false},
 		"mesmo prazo de outro produto": {"SUPERSEDE", "Devolução de contrabaixo em até 25 dias", "Até 25 dias.", "a devolução de contrabaixo é aceita até 25 dias depois da compra", SourceRequest, "Devolução de violão em até 25 dias", 0.9, false},
 	} {
 		it := Item{Op: c.op, Title: c.title, Body: c.body, Confidence: c.confidence, Evidence: []Evidence{{Source: c.source, Quote: c.said}}}
@@ -111,6 +125,9 @@ func TestDictatedKeepsTheLimits(t *testing.T) {
 		"restrição em outra forma": {"só cliente ouro parcela em 12 vezes", "só cliente ouro parcela em 12 vezes", "Parcela em 12 vezes exclusiva do cliente ouro", "Parcela em 12 vezes.", true},
 		"só a partir de":           {"frete grátis agora só a partir de 350 reais", "frete grátis agora só a partir de 350 reais", "Frete grátis a partir de R$ 350", "Frete grátis a partir de R$ 350.", true},
 		"valor antigo negado":      {"a multa é de 5%, não 2%", "a multa é de 5%, não 2%", "Multa de 5%", "Multa de 5%.", true},
+		"motivo com negação":       {"a auditoria não deixou: o código volta a valer 60 segundos", "o código volta a valer 60 segundos", "Código válido por 60 segundos", "Código válido por 60 segundos.", true},
+		"negação antes de vírgula": {"quem não pagou parcela em 12 vezes", "parcela em 12 vezes", "Parcela em 12 vezes", "Parcela em 12 vezes.", false},
+		"só diz que outros não":    {"só cliente ouro parcela em 12 vezes", "só cliente ouro parcela em 12 vezes", "Só cliente ouro parcela em 12 vezes", "Os outros clientes não parcelam em 12 vezes.", true},
 		"negação em outra frase":   {"não mexe no layout. a multa é de 5%", "a multa é de 5%", "Multa de 5%", "Multa de 5%.", true},
 		"negação em outra linha":   {"- não mexe no layout\n- a multa é de 5%", "a multa é de 5%", "Multa de 5%", "Multa de 5%.", true},
 	} {
@@ -154,6 +171,96 @@ func TestDictatedDate(t *testing.T) {
 		}
 		if got := kept[0].Dictated(e); got != c.want || !kept[0].Since(turn).Equal(c.since) {
 			t.Errorf("%s: %v, desde %v", name, got, kept[0].Since(turn))
+		}
+	}
+}
+
+// O pedido manda mudar a regra e o número só aparece no código. Mudança que o pedido não manda espera a pessoa.
+func TestOrdered(t *testing.T) {
+	diff := func(was, now string) string {
+		return "--- a/src/r.ts\n+++ b/src/r.ts\n@@ -1,2 +1,2 @@\n const X = 1\n-" + was + "\n+" + now + "\n"
+	}
+	for name, c := range map[string]struct {
+		request, old, title, was, now string
+		want                          bool
+	}{
+		"contrato novo":     {"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const TAXA = 0.07", true},
+		"mudou":             {"a multa de cancelamento mudou, aplique a nova", "Multa de cancelamento de 30%", "Multa de cancelamento de 10%", "const MULTA = 0.3", "const MULTA = 0.1", true},
+		"outra unidade":     {"reduza a espera do banco emissor para o limite do contrato", "Chamada ao banco emissor expira em 10 segundos", "Chamada ao banco emissor expira em 4 segundos", "const ESPERA_MS = 10000", "const ESPERA_MS = 4000", true},
+		"título reescrito":  {"mude a regra do lembrete de vencimento como combinamos na reunião", "Lembrete sai 2 dias antes do vencimento", "Lembrete enviado 5 dias antes do vencimento", "const DIAS_ANTES = 2", "const DIAS_ANTES = 5", true},
+		"plural":            {"atualize a regra de pontos do programa de fidelidade", "1 ponto por real gasto", "3 pontos por real gasto", "const PONTOS_POR_REAL = 1", "const PONTOS_POR_REAL = 3", true},
+		"biblioteca":        {"atualiza a biblioteca http dos webhooks", "Webhook reenviado até 4 vezes", "Webhook reenviado até 9 vezes", "const REENVIOS = 4", "const REENVIOS = 9", false},
+		"refatoração":       {"refatora o módulo de saque do entregador", "Saque a partir de R$ 25", "Saque a partir de R$ 40", "const MINIMO = 25", "const MINIMO = 40", false},
+		"ordem sobre outra": {"mude o valor do frete", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const TAXA = 0.07", false},
+		"negada":            {"não mude a taxa de serviço do contrato", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const TAXA = 0.07", false},
+		"pergunta":          {"ajuste a taxa de serviço conforme o contrato novo?", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const TAXA = 0.07", false},
+		"valor inventado":   {"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", "Taxa de serviço de 8%", "const TAXA = 0.05", "const TAXA = 0.07", false},
+		"antigo diferente":  {"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.06", "const TAXA = 0.07", false},
+		"outra constante":   {"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const JUROS = 0.07", false},
+	} {
+		ref := 1
+		it := Item{Op: "CONTRADICTS", TargetRef: &ref, Title: c.title, Body: c.title + ".", Confidence: 0.7, Evidence: []Evidence{{SourceDiff, c.now}}}
+		e := Episode{UserRequest: c.request, Diff: diff(c.was, c.now), ActiveFacts: []ActiveFact{{Ref: 1, TopicKey: "a.b", Title: c.old, Body: c.old + "."}}}
+		got, ok := it.Ordered(e)
+		if ok != c.want {
+			t.Errorf("%s: %v", name, ok)
+		}
+		if ok && (len(got.Evidence) != 2 || e.supports(got.Evidence[0]) != nil || e.supports(got.Evidence[1]) != nil) {
+			t.Errorf("%s: provas = %+v", name, got.Evidence)
+		}
+	}
+}
+
+// Confirmação com outro valor ou de outra coisa não pode sumir com o que o usuário disse.
+func TestConfirmMustRepeatTheFact(t *testing.T) {
+	for name, c := range map[string]struct {
+		target, title, said, op, want string
+		dictated                      bool
+	}{
+		"igual":                    {"Devolução de nível aceita até 13 dias", "Devolução de nível aceita até 13 dias", "a devolução de nível é aceita até 13 dias", "CONFIRM", "Devolução de nível aceita até 13 dias", false},
+		"número por extenso":       {"Pagamento aguardado por 2 dias", "Pagamento aguardado por 2 dias", "o pagamento é aguardado por dois dias", "CONFIRM", "Pagamento aguardado por 2 dias", false},
+		"outro valor":              {"Pagamento aguardado por 2 dias", "Pagamento aguardado por 5 dias", "desfaça a mudança: o pagamento é aguardado por 5 dias", "CONTRADICTS", "Pagamento aguardado por 5 dias", true},
+		"outro valor só na frase":  {"Pagamento aguardado por 2 dias", "Pagamento aguardado por 2 dias", "o pagamento é aguardado por 5 dias", "CONTRADICTS", "o pagamento é aguardado por 5 dias", false},
+		"outro produto, título já": {"Devolução de nível aceita até 13 dias", "Devolução de serra aceita até 13 dias", "a devolução de serra é aceita até 13 dias", "ADD", "Devolução de serra aceita até 13 dias", false},
+		"outro produto":            {"Devolução de nível aceita até 13 dias", "Devolução de nível aceita até 13 dias", "a devolução de serra é aceita até 13 dias", "ADD", "a devolução de serra é aceita até 13 dias", false},
+	} {
+		ref := 11
+		e := Episode{UserRequest: c.said, ActiveFacts: []ActiveFact{{Ref: ref, TopicKey: "a.b", Title: c.target, Body: c.target + "."}}}
+		raw := Item{Op: "CONFIRM", TargetRef: &ref, Kind: "BUSINESS_RULE", TopicKey: "a.b", Scope: "project", Title: c.title, Body: c.title + ".", Confidence: 0.9, Evidence: []Evidence{{SourceRequest, c.said}}}
+		kept, dropped := Verify(Extraction{Items: []Item{raw}}, e)
+		if len(kept) != 1 {
+			t.Fatal(name, dropped)
+		}
+		if got := kept[0]; got.Op != c.op || got.Title != c.want || got.Dictated(e) != c.dictated {
+			t.Errorf("%s: %s %q, ditada %v", name, got.Op, got.Title, got.Dictated(e))
+		}
+	}
+}
+
+// Regra nova que o modelo pôs no assunto de outra ganha assunto próprio e espera a pessoa.
+func TestOwnTopic(t *testing.T) {
+	const flute, delivery = "Devolução de flauta aceita em até 22 dias", "Entrega de compressor em até 9 dias"
+	for name, c := range map[string]struct{ op, target, title, said, want, topic string }{
+		"confirmação de outro produto": {"CONFIRM", flute, flute, "a devolução de pandeiro é aceita até 22 dias depois da compra", "ADD", "a.prazo-pandeiro"},
+		"alvo de outra regra":          {"CONTRADICTS", delivery, "Devolução de compressor aceita até 16 dias", "a devolução de compressor é aceita até 16 dias depois da compra", "ADD", "a.prazo-devolucao"},
+		"assunto copiado":              {"ADD", flute, "Devolução de pandeiro aceita em até 30 dias", "a devolução de pandeiro é aceita em até 30 dias", "ADD", "a.prazo-pandeiro"},
+		"mudança dita":                 {"SUPERSEDE", "Senha expira a cada 90 dias", "Credencial do colaborador expira a cada 120 dias", "a credencial do colaborador passa a expirar a cada 120 dias", "SUPERSEDE", "a.prazo"},
+		"mesma regra, outro valor":     {"CONTRADICTS", flute, "Devolução de flauta aceita em até 25 dias", "a devolução de flauta é aceita em até 25 dias", "CONTRADICTS", "a.prazo"},
+	} {
+		ref := 11
+		e := Episode{UserRequest: c.said, ActiveFacts: []ActiveFact{{Ref: ref, TopicKey: "a.prazo", Title: c.target, Body: c.target + "."}}}
+		raw := Item{Op: c.op, Kind: "BUSINESS_RULE", TopicKey: "a.prazo", Scope: "project", SingleValue: true, Title: c.title, Body: c.title + ".", Confidence: 0.9,
+			Evidence: []Evidence{{SourceRequest, c.said}}}
+		if c.op != "ADD" {
+			raw.TargetRef = &ref
+		}
+		kept, dropped := Verify(Extraction{Items: []Item{raw}}, e)
+		if len(kept) != 1 {
+			t.Fatal(name, dropped)
+		}
+		got := kept[0]
+		if got.Op != c.want || got.TopicKey != c.topic || (got.Op == "ADD") != (got.TargetRef == nil) || (got.Op == "ADD" && got.Dictated(e)) {
+			t.Errorf("%s: %s %s, ditada %v", name, got.Op, got.TopicKey, got.Dictated(e))
 		}
 	}
 }
