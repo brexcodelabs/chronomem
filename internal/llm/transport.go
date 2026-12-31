@@ -32,13 +32,23 @@ type APIError struct {
 	Service string
 	Status  int
 	Message string
+	// Code é o error_code da API do Claude, quando ela manda um.
+	Code string
 }
 
 func (e *APIError) Error() string {
 	return fmt.Sprintf("%s respondeu %d: %s", e.Service, e.Status, e.Message)
 }
 
+// SpendLimit indica que a conta chegou ao limite de gasto. Vem como 429, mas insistir não resolve.
+func (e *APIError) SpendLimit() bool {
+	return strings.HasSuffix(e.Code, "_spend_limit_reached")
+}
+
 func (e *APIError) retryable() bool {
+	if e.SpendLimit() {
+		return false
+	}
 	return e.Status == http.StatusRequestTimeout || e.Status == http.StatusTooManyRequests || e.Status >= 500
 }
 
@@ -89,13 +99,16 @@ func (t transport) once(ctx context.Context, method, path string, payload []byte
 		Error *struct {
 			Code    json.RawMessage `json:"code"`
 			Message string          `json:"message"`
+			Details struct {
+				ErrorCode string `json:"error_code"`
+			} `json:"details"`
 		} `json:"error"`
 	}
 	parseErr := json.Unmarshal(raw, &failure)
 	if resp.StatusCode != http.StatusOK || failure.Error != nil {
 		apiErr := &APIError{Service: t.service, Status: resp.StatusCode, Message: "sem detalhe"}
 		if failure.Error != nil {
-			apiErr.Message = failure.Error.Message
+			apiErr.Message, apiErr.Code = failure.Error.Message, failure.Error.Details.ErrorCode
 			var code int
 			if resp.StatusCode == http.StatusOK && json.Unmarshal(failure.Error.Code, &code) == nil {
 				apiErr.Status = code

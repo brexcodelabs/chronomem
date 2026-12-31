@@ -555,3 +555,46 @@ func TestAppRoleCannotBypass(t *testing.T) {
 		}
 	}
 }
+
+// claudeFake não tem ZDREndpoints, como a API do Claude.
+type claudeFake struct{ answer func() error }
+
+func (c *claudeFake) CompleteJSON(_ context.Context, r llm.Request) (llm.Completion, error) {
+	return llm.Completion{Content: `{"discard_reason":"nada","items":[]}`, Model: r.Models[0], Provider: "teste", CostUSD: 0.3}, c.answer()
+}
+
+func TestClaudeProvider(t *testing.T) {
+	f := storetest.Open(t)
+	model := &claudeFake{}
+	w := NewClaude(f.Store, model, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	id := f.Turn(t, turn)
+	state := func() string {
+		return f.Text(t, `SELECT state || ' ' || attempts FROM episodes WHERE id = $1`, id)
+	}
+	for _, c := range []struct {
+		err  *llm.APIError
+		want string
+	}{
+		{&llm.APIError{Status: 429, Code: "enforced_spend_limit_reached"}, "queued 0"}, // a conta parou: não desconta tentativa
+		{&llm.APIError{Status: 400}, "queued 1"},                                       // pode ser a conta: não descarta de primeira
+	} {
+		model.answer = func() error { return c.err }
+		f.Text(t, `WITH u AS (UPDATE episodes SET next_attempt_at = now() RETURNING 1) SELECT count(*)::text FROM u`)
+		w.step(t.Context())
+		if got := state(); got != c.want {
+			t.Errorf("%d %s = %s, esperado %s", c.err.Status, c.err.Code, got, c.want)
+		}
+	}
+
+	model.answer = func() error { return nil }
+	f.Text(t, `WITH u AS (UPDATE episodes SET next_attempt_at = now() RETURNING 1) SELECT count(*)::text FROM u`)
+	w.step(t.Context())
+	if got := f.Text(t, `SELECT state || ' ' || (SELECT string_agg(model, ',') FROM llm_calls) FROM episodes WHERE id = $1`, id); got != "extracted "+llm.ClaudeModel {
+		t.Errorf("extração = %s", got)
+	}
+	f.Turn(t, turn)
+	w.step(t.Context()) // 0,30 + 0,30 passa do teto
+	if w.step(t.Context()); !strings.Contains(w.Paused(), "teto") {
+		t.Errorf("pausa = %q", w.Paused())
+	}
+}

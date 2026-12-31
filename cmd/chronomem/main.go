@@ -182,7 +182,7 @@ func runDoctor(ctx context.Context, getenv func(string) string, out io.Writer) e
 	case err != nil:
 		results = append(results, doctor.Result{Name: "teste na API do Claude", Status: doctor.Failed, Detail: err.Error()})
 	default:
-		results = append(results, doctor.Claude(ctx, llm.NewClaude(key), doctor.ClaudeTestModel))
+		results = append(results, doctor.Claude(ctx, llm.NewClaude(key), llm.ClaudeModel))
 	}
 
 	for _, r := range results {
