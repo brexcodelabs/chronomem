@@ -126,6 +126,7 @@ func TestDictatedKeepsTheLimits(t *testing.T) {
 		"só a partir de":           {"frete grátis agora só a partir de 350 reais", "frete grátis agora só a partir de 350 reais", "Frete grátis a partir de R$ 350", "Frete grátis a partir de R$ 350.", true},
 		"valor antigo negado":      {"a multa é de 5%, não 2%", "a multa é de 5%, não 2%", "Multa de 5%", "Multa de 5%.", true},
 		"motivo com negação":       {"a auditoria não deixou: o código volta a valer 60 segundos", "o código volta a valer 60 segundos", "Código válido por 60 segundos", "Código válido por 60 segundos.", true},
+		"só em outra posição":     {"encerra a conta só depois de 400 dias sem acesso", "encerra a conta só depois de 400 dias sem acesso", "Conta encerrada após 400 dias sem acesso", "A conta só é encerrada após 400 dias sem acesso.", true},
 		"negação antes de vírgula": {"quem não pagou parcela em 12 vezes", "parcela em 12 vezes", "Parcela em 12 vezes", "Parcela em 12 vezes.", false},
 		"só diz que outros não":    {"só cliente ouro parcela em 12 vezes", "só cliente ouro parcela em 12 vezes", "Só cliente ouro parcela em 12 vezes", "Os outros clientes não parcelam em 12 vezes.", true},
 		"negação em outra frase":   {"não mexe no layout. a multa é de 5%", "a multa é de 5%", "Multa de 5%", "Multa de 5%.", true},

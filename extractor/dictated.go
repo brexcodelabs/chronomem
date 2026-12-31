@@ -160,7 +160,8 @@ var (
 
 // sameLimits recusa a regra que perdeu ou ganhou uma negação, uma exceção ou um "só" em relação ao que o usuário disse.
 func sameLimits(said, title, body, old string) bool {
-	said = redundant.ReplaceAllString(oldValue.ReplaceAllString(refused.ReplaceAllString(plainText(said), " "), " "), "$2")
+	heard := oldValue.ReplaceAllString(refused.ReplaceAllString(plainText(said), " "), " ")
+	said = redundant.ReplaceAllString(heard, "$2")
 	title, old = redundant.ReplaceAllString(plainText(title), "$2"), plainText(old)
 	written := title + " " + redundant.ReplaceAllString(plainText(body), "$2")
 	only := limits[len(limits)-1].said.MatchString(said)
@@ -171,7 +172,7 @@ func sameLimits(said, title, body, old string) bool {
 		if i == 0 && only {
 			continue // "só o administrador exclui" já diz que os outros não excluem
 		}
-		if l.said.MatchString(written) && !l.meant.MatchString(said) && !l.meant.MatchString(old) {
+		if l.said.MatchString(written) && !l.meant.MatchString(heard) && !l.meant.MatchString(old) {
 			return false
 		}
 	}
