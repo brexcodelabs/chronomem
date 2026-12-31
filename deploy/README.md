@@ -79,6 +79,17 @@ Junte as configurações de [`clients/`](../clients) às que você já tem, sem 
 
 O Codex só roda um hook novo depois que você confia nele.
 
+Atualize o programa `chronomem` antes de copiar os hooks novos: a versão antiga não conhece `turn-cut`, `subagent-start` e `session-end`.
+
+| Momento | O que o hook faz |
+|---|---|
+| Início da sessão | entrega ao agente as regras, a memória atual e o que espera aprovação |
+| Início de um subagente (Claude Code e Codex) | entrega as regras ao subagente |
+| Pedido enviado | guarda o pedido e o estado da pasta |
+| Fim do turno | monta o diff e envia |
+| Turno interrompido (Claude Code e Codex) ou com erro da API (Claude Code) | envia o que já foi feito, sem esperar o próximo pedido |
+| Antes de compactar e fim da sessão | envia o que ficou na fila |
+
 ### O que sai da máquina
 
 A cada turno: o seu pedido, a resposta final e o diff, até o limite de tamanho. Segredos conhecidos são trocados por `[REDACTED]` antes do envio, e arquivos como `.env` nem são lidos.
@@ -118,6 +129,8 @@ As propostas ficam em `https://mem.exemplo.com/review`, com senha e código do c
 | Fato técnico novo, com prova no código ou no pedido | Entra como "não revisado"; dá para retirar |
 
 Proposta sem decisão expira em 14 dias.
+
+Enquanto espera, a proposta com prova no pedido ou no código aparece para o agente em uma lista separada, com o valor, a origem e a data, e ele é instruído a dizer que ela não foi aprovada. A que não tem prova só aparece no painel. O pedido que a extração ainda não leu também pode ser achado na busca, marcado como não processado.
 
 ### Quando o código muda
 

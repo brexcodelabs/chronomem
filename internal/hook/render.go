@@ -121,7 +121,7 @@ type stepsOutput struct {
 }
 
 // writeOutput responde no formato de cada agente. O Stop do Codex recusa texto puro, então o vazio também é JSON.
-func writeOutput(out io.Writer, agent, text string) error {
+func writeOutput(out io.Writer, agent, kind, text string) error {
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
 	if text == "" {
@@ -135,6 +135,9 @@ func writeOutput(out io.Writer, agent, text string) error {
 	}
 	var o contextOutput
 	o.HookSpecificOutput.HookEventName = "SessionStart"
+	if kind == "subagent-start" {
+		o.HookSpecificOutput.HookEventName = "SubagentStart"
+	}
 	o.HookSpecificOutput.AdditionalContext = text
 	return enc.Encode(o)
 }

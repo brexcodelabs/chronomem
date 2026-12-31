@@ -423,3 +423,37 @@ func TestRenderProposals(t *testing.T) {
 		t.Errorf("aviso repetido:\n%s", text)
 	}
 }
+
+// A interrupção e o erro da API fecham o turno na hora, sem guardar o texto do erro como resposta.
+func TestCutTurnIsSentAtOnce(t *testing.T) {
+	m := newMachine(t)
+	m.write("a.go", "package a\n")
+	m.claude("session-start", "s1", "", "")
+	m.claude("prompt", "s1", "o limite de saque é 900", "")
+	m.write("a.go", "package a\n\nconst limite = 900\n")
+	m.claude("turn-cut", "s1", "", "API Error: 529")
+	got := m.received(1)[0]
+	if got.UserIntent != "o limite de saque é 900" || got.AssistantFinal != "" || got.DiffStat.Orphan || !strings.Contains(got.Diff, "limite = 900") {
+		t.Errorf("turno interrompido: %+v", got)
+	}
+	m.claude("turn-cut", "s1", "", "")
+	m.claude("turn-cut", "sem-turno", "", "")
+	m.claude("prompt", "s1", "continue", "")
+	m.received(1)
+}
+
+func TestSubagentGetsRules(t *testing.T) {
+	m := newMachine(t)
+	in := map[string]any{"session_id": "s1", "cwd": m.work, "agent_id": "x", "agent_type": "Explore", "source": "startup"}
+	if out := m.hook("codex", "subagent-start", in); strings.TrimSpace(out) != "{}" {
+		t.Errorf("sem cópia do índice: %s", out)
+	}
+	for _, agent := range []string{"claude-code", "codex"} {
+		m.hook(agent, "session-start", in)
+		out := m.hook(agent, "subagent-start", in)
+		if !strings.Contains(out, `"hookEventName":"SubagentStart"`) || !strings.Contains(out, "Desconto máximo de 15%") ||
+			strings.Contains(out, "API em Fastify") || !strings.Contains(out, "+4 itens") {
+			t.Errorf("%s: %s", agent, out)
+		}
+	}
+}
