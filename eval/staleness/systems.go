@@ -294,11 +294,19 @@ func (c *chronomem) notes(ctx context.Context) (map[string]int, error) {
 	return out, err
 }
 
+// dictated conta as regras que entraram valendo por terem sido ditadas no pedido.
+func (c *chronomem) dictated(ctx context.Context) (n int, err error) {
+	err = c.store.WithConn(ctx, func(conn *pgx.Conn) error {
+		return conn.QueryRow(ctx, "SELECT count(DISTINCT lineage_id) FROM memory_items WHERE approved_by = 'ditado'").Scan(&n)
+	})
+	return n, err
+}
+
 type reviewCount struct {
 	Approved  int `json:"aprovadas"`
 	Rejected  int `json:"recusadas"`
 	WithoutID int `json:"sem_caso"`
-	Auto      int `json:"fatos_sem_revisao"`
+	Auto      int `json:"ditadas_sem_revisao"`
 }
 
 // reviewAll faz o papel da pessoa no painel: aprova a proposta que traz o valor pedido naquele turno e recusa o resto.
@@ -322,7 +330,9 @@ func (c *chronomem) reviewAll(ctx context.Context, cases []*testCase, played int
 		}
 		same := false
 		for _, v := range p.Replaces {
-			if v.Similar && c.refs[refKey(p.Project, v.Ref)] == found {
+			owner := c.refs[refKey(p.Project, v.Ref)]
+			// Regra ditada entrou sem passar por aqui: o dono dela sai do valor.
+			if v.Similar && (owner == found || owner == nil && found.held(n, v.Body)) {
 				same = true
 			}
 		}

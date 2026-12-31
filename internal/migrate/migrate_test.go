@@ -29,11 +29,11 @@ func freshDB(t *testing.T, onNotice func(string)) *pgx.Conn {
 func TestRunIsIdempotent(t *testing.T) {
 	conn, ctx := freshDB(t, nil), t.Context()
 	before, err := Pending(ctx, conn, db.Migrations)
-	if err != nil || len(before) != 5 {
+	if err != nil || len(before) != 6 {
 		t.Fatalf("pendentes antes = %v, %v", before, err)
 	}
 	applied, err := Run(ctx, conn, db.Migrations)
-	if err != nil || len(applied) != 5 {
+	if err != nil || len(applied) != 6 {
 		t.Fatalf("primeira execução = %v, %v", applied, err)
 	}
 	if applied, err = Run(ctx, conn, db.Migrations); err != nil || len(applied) != 0 {

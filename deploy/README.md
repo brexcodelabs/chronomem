@@ -80,8 +80,9 @@ As propostas ficam em `https://mem.exemplo.com/review`, com senha e código do c
 
 | Proposta | O que acontece |
 |---|---|
-| Regra de negócio | Sempre espera você |
-| Mudança em algo já gravado | Sempre espera você |
+| Regra ou mudança que você digitou no pedido, com o valor escrito nele | Vale na hora; o painel mostra por 7 dias com o botão Desfazer |
+| Regra de negócio deduzida do código ou da resposta do agente | Sempre espera você |
+| Mudança em algo já gravado que o pedido não explica, ou que veio de texto colado | Sempre espera você |
 | Afirmação do agente, sem prova no pedido ou no código | Sempre espera você |
 | Fato técnico novo, com prova no código ou no pedido | Entra como "não revisado"; dá para retirar |
 

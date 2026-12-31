@@ -179,6 +179,12 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 			return err
 		}
 	}
+	if !j.Unproven && item.Dictated(j.Episode) {
+		// A proposta recém-criada tem o id igual ao da linhagem. O banco ainda recusa contradição e turno atrasado.
+		if _, err := tx.Exec(ctx, `SELECT accept_dictated($1, $2)`, *lineage, j.EpisodeID); err != nil {
+			return fmt.Errorf("ativar regra ditada: %w", err)
+		}
+	}
 	return nil
 }
 

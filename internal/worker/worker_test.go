@@ -111,11 +111,11 @@ func TestQuarantine(t *testing.T) {
 func TestRuleChange(t *testing.T) {
 	f, model, w := setup(t)
 	ctx := t.Context()
-	model.answer = says(t, item{"title": "Multa acima de R$ 100", "body": "Multa só acima de R$ 100."})
+	model.answer = says(t, item{"title": "Multa acima de R$ 100", "body": "Multa só acima de R$ 100.", "confidence": 0.8})
 	f.Turn(t, turn)
 	w.step(ctx)
 	approveAll(t, f)
-	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "kind": "FEATURE", "topic_key": "outro.nome", "scope": "module"})
+	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "kind": "FEATURE", "topic_key": "outro.nome", "scope": "module", "confidence": 0.8})
 	f.Turn(t, turn)
 	w.step(ctx)
 	if !strings.Contains(model.requests[1].User, "[1] cobranca.multa | Multa acima de R$ 100") {
@@ -136,6 +136,86 @@ func TestRuleChange(t *testing.T) {
 	line, _, err := f.Store.Timeline(ctx, sess, "cobranca.multa", time.Time{})
 	if err != nil || len(line) != 2 || line[0].SupersededBy == nil || *line[0].SupersededBy != 2 {
 		t.Errorf("linha do tempo = %+v, %v", line, err)
+	}
+}
+
+// O que a pessoa ditou vale na hora e pode ser desfeito; o que chegou colado, atrasado ou sem o valor no pedido espera.
+func TestDictatedRule(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	next := func(e store.Episode, change item) {
+		t.Helper()
+		model.answer = says(t, change)
+		f.Turn(t, e)
+		if w.step(ctx) != 0 {
+			t.Fatalf("não extraiu: %s", w.Paused())
+		}
+	}
+	rule := func(op string, value, said string) item {
+		out := item{"op": op, "title": "Multa a partir de R$ " + value, "body": "Multa a partir de R$ " + value + ".", "evidence": quote("pedido", said)}
+		if op != "ADD" {
+			out["target_ref"] = 1
+		}
+		return out
+	}
+	says := func(text string) store.Episode { return store.Episode{UserIntent: text, AssistantFinal: "feito"} }
+	const current = `SELECT string_agg(ref || ':' || title || ':' || coalesce(approved_by, '-'), ' | ' ORDER BY ref) FROM memory_items
+		WHERE status = 'active' AND upper_inf(recorded_during) AND upper_inf(valid_during)`
+	const waiting = `SELECT count(*)::text FROM memory_items WHERE status = 'pending_approval'`
+	check := func(when, active, pending string) {
+		t.Helper()
+		if got := f.Text(t, current); got != active {
+			t.Errorf("%s: vigente = %s", when, got)
+		}
+		if got := f.Text(t, waiting); got != pending {
+			t.Errorf("%s: esperando = %s", when, got)
+		}
+	}
+
+	next(says("a multa vale a partir de 100"), rule("ADD", "100", "a multa vale a partir de 100"))
+	const first = "1:Multa a partir de R$ 100:ditado"
+	check("regra nova", first, "0")
+
+	pasted := says("a multa vale a partir de 150")
+	pasted.IntentPasted = true
+	next(pasted, rule("SUPERSEDE", "150", "a multa vale a partir de 150"))
+	check("texto colado", first, "1")
+	next(says("corrige o alinhamento da multa"), rule("SUPERSEDE", "180", "corrige o alinhamento da multa"))
+	check("valor fora do pedido", first, "2")
+	late := says("a multa vale a partir de 90")
+	late.OccurredAt = time.Now().Add(-48 * time.Hour)
+	next(late, rule("SUPERSEDE", "90", "a multa vale a partir de 90"))
+	check("turno atrasado", first, "3")
+
+	next(says("a multa agora vale a partir de 200"), rule("SUPERSEDE", "200", "a multa agora vale a partir de 200"))
+	id := f.Text(t, `SELECT id::text FROM memory_items WHERE title = 'Multa a partir de R$ 200'`)
+	ref := f.Text(t, `SELECT ref::text FROM memory_items WHERE id = $1`, id)
+	check("troca ditada", ref+":Multa a partir de R$ 200:ditado", "0")
+	if got := f.Text(t, `SELECT count(*)::text FROM memory_items WHERE title = 'Multa a partir de R$ 100' AND upper_inf(recorded_during) AND NOT upper_inf(valid_during)`); got != "1" {
+		t.Errorf("o valor antigo sumiu da linha do tempo: %s", got)
+	}
+	active, err := f.Store.ActiveItems(ctx)
+	if err != nil || len(active) != 1 || !active[0].Recent || active[0].Previous == nil || *active[0].Previous != "Multa a partir de R$ 100" || active[0].Said == nil {
+		t.Fatalf("itens do painel = %+v, %v", active, err)
+	}
+
+	if err := f.Store.Undo(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	check("depois de desfazer", first, "0")
+	if err := f.Store.Undo(ctx, id); err != store.ErrStale {
+		t.Errorf("desfazer duas vezes = %v", err)
+	}
+	if got := f.Text(t, `SELECT count(*)::text FROM memory_items WHERE status = 'retracted' AND title = 'Multa a partir de R$ 200'`); got != "1" {
+		t.Errorf("a regra desfeita não ficou no histórico: %s", got)
+	}
+
+	next(says("a multa agora vale a partir de 300"), rule("CONTRADICTS", "300", "a multa agora vale a partir de 300"))
+	check("contradição", first, "1")
+	approveAll(t, f)
+	approved := f.Text(t, `SELECT id::text FROM memory_items WHERE title = 'Multa a partir de R$ 300' AND upper_inf(recorded_during)`)
+	if err := f.Store.Undo(ctx, approved); err != store.ErrStale {
+		t.Errorf("desfez uma regra revisada: %v", err)
 	}
 }
 

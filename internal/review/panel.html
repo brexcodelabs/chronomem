@@ -81,6 +81,25 @@
   </section>
   {{end}}
 
+  {{if .Recent}}
+  <section aria-labelledby="recent">
+    <h2 id="recent">Ditadas por você <span class="count">{{len .Recent}}</span></h2>
+    <p>Entraram valendo nos últimos 7 dias, sem passar pela aprovação. Confira se o texto diz o que você quis dizer.</p>
+    {{range .Recent}}
+    <article aria-labelledby="r{{.ID}}">
+      <p class="meta">{{.Project}}{{with .Module}} / {{.}}{{end}} · {{label .Kind}} · {{.Topic}} · desde {{day .ValidFrom}}</p>
+      <h3 id="r{{.ID}}">[{{.Ref}}] {{.Title}}</h3>
+      <p>{{.Body}}</p>
+      {{with .Said}}<ul class="quotes"><li><blockquote>{{.}}</blockquote><span class="meta">o seu pedido</span></li></ul>{{end}}
+      <form class="actions" method="post" action="/review/items/{{.ID}}/undo">
+        <p id="u{{.ID}}">{{with .Previous}}Se desfizer, volta a valer: {{.}}{{else}}Se desfizer, a regra sai da memória.{{end}}</p>
+        <button class="danger" aria-describedby="r{{.ID}} u{{.ID}}">Desfazer</button>
+      </form>
+    </article>
+    {{end}}
+  </section>
+  {{end}}
+
   <section aria-labelledby="queue">
     <h2 id="queue">Extração</h2>
     <p>{{.Queue.Queued}} na fila. Gasto das últimas 24 horas: US$ {{money .Queue.SpentDay}}.</p>

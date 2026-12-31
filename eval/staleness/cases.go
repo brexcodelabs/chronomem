@@ -170,3 +170,13 @@ func (c *testCase) holds(n int, text string) bool {
 	}
 	return c.stale.MatchString(fold(text))
 }
+
+// held diz se o texto traz um valor que a regra já teve antes do turno n.
+func (c *testCase) held(n int, text string) bool {
+	for past := range n {
+		if c.holds(past, text) {
+			return true
+		}
+	}
+	return false
+}

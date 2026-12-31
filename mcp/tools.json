@@ -2,7 +2,7 @@
   {
     "name": "mem_index",
     "title": "Índice da memória do projeto",
-    "description": "Regras aprovadas, títulos da memória atual e alertas de conflito ou drift do projeto. Já é injetado no início da sessão. Para chamar, informe sempre um dos dois: ctx (o cx_... do bloco <chronomem>) ou, sem ele, cwd.",
+    "description": "Regras aprovadas ou ditadas pelo usuário, títulos da memória atual e alertas de conflito ou drift do projeto. Já é injetado no início da sessão. Para chamar, informe sempre um dos dois: ctx (o cx_... do bloco <chronomem>) ou, sem ele, cwd.",
     "inputSchema": {
       "type": "object",
       "properties": {

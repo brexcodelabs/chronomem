@@ -100,6 +100,9 @@ type ActiveItem struct {
 	NeedsReview bool
 	ValidFrom   time.Time
 	Drift       []Drift
+	Recent      bool    // ditada no pedido, entrou sem revisão nos últimos 7 dias
+	Said        *string // o que o usuário escreveu
+	Previous    *string // o valor que volta se a pessoa desfizer
 }
 
 // Drift é um trecho de código que não bate mais com a regra. Now é nil quando ele sumiu.
@@ -109,6 +112,8 @@ type Drift struct {
 	Now  *string `json:"now"`
 }
 
+const recentDictated = `(m.approved_by = 'ditado' AND m.approved_at > now() - interval '7 days')`
+
 func (s *Store) ActiveItems(ctx context.Context) ([]ActiveItem, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
@@ -116,12 +121,17 @@ func (s *Store) ActiveItems(ctx context.Context) ([]ActiveItem, error) {
 		SELECT m.id::text, m.ref, p.slug, pm.name, t.key, m.kind::text, m.title, m.body, m.approved_by IS NOT NULL, m.needs_review,
 		       lower(m.valid_during),
 		       coalesce((SELECT jsonb_agg(jsonb_build_object('path', c.rel_path, 'was', c.snippet, 'now', c.candidate) ORDER BY c.rel_path, c.id)
-		                   FROM code_anchors c WHERE c.lineage_id = m.lineage_id AND c.state IN ('changed', 'missing')), '[]')
+		                   FROM code_anchors c WHERE c.lineage_id = m.lineage_id AND c.state IN ('changed', 'missing')), '[]'),
+		       coalesce(`+recentDictated+`, false),
+		       (SELECT v.quote FROM item_evidence v JOIN episodes e ON e.id = v.episode_id
+		         WHERE v.lineage_id = m.lineage_id AND v.source = 'user_prompt' ORDER BY e.occurred_at DESC, v.quote LIMIT 1),
+		       (SELECT o.title FROM memory_items o JOIN memory_edges e ON e.dst = o.lineage_id AND e.src = m.lineage_id AND e.kind = 'SUPERSEDES'
+		         WHERE o.status = 'active' AND upper_inf(o.recorded_during) AND upper(o.valid_during) = lower(m.valid_during) ORDER BY o.ref LIMIT 1)
 		  FROM memory_items m JOIN projects p ON p.id = m.project_id JOIN topics t ON t.id = m.topic_id
 		  LEFT JOIN project_modules pm ON pm.id = m.module_id
 		 WHERE m.status = 'active' AND upper_inf(m.recorded_during) AND upper_inf(m.valid_during)
 		 ORDER BY EXISTS (SELECT 1 FROM code_anchors c WHERE c.lineage_id = m.lineage_id AND c.state IN ('changed', 'missing')) DESC,
-		          p.slug, m.kind, m.ref LIMIT $1`, maxActiveRows)
+		          coalesce(`+recentDictated+`, false) DESC, p.slug, m.kind, m.ref LIMIT $1`, maxActiveRows)
 	if err != nil {
 		return nil, fmt.Errorf("ler memória: %w", err)
 	}
@@ -186,6 +196,11 @@ func (s *Store) Reject(ctx context.Context, item string) error {
 
 func (s *Store) Retract(ctx context.Context, item string) error {
 	return s.decide(ctx, item, `SELECT retract_item($1, $2)`, reviewer)
+}
+
+// Undo tira uma regra ditada e reabre o valor que ela tinha encerrado.
+func (s *Store) Undo(ctx context.Context, item string) error {
+	return s.decide(ctx, item, `SELECT undo_dictated($1, $2)`, reviewer)
 }
 
 func (s *Store) decide(ctx context.Context, item, sql string, args ...any) error { // any: parâmetros do pgx

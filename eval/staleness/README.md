@@ -22,7 +22,7 @@ Para escolher: `STALENESS_SUITE=regras`.
 - Os mesmos turnos passam pelos hooks de verdade dos dois sistemas. O texto do pedido, a edição e a resposta do agente são iguais.
 - O mesmo modelo (`claude-haiku-5-5`) extrai, consolida e responde. Quem responde é um agente mínimo, sem acesso ao código, com as instruções, o contexto inicial e as ferramentas MCP de leitura que cada sistema oferece.
 - Cada regra é perguntada duas vezes: logo depois da mudança, antes de alguém revisar o ChronoMem, e no fim, com tudo revisado.
-- No ChronoMem, o programa faz o papel da pessoa: aprova a proposta que traz o valor pedido naquele turno e recusa o resto. A quantidade de decisões sai no relatório.
+- A regra ditada no pedido vale na hora, sem o programa agir. Para as outras propostas, ele faz o papel da pessoa: aprova a proposta que traz o valor pedido naquele turno e recusa o resto. A quantidade de decisões e a de regras ditadas saem no relatório.
 - No ai-memory, ficam ligadas a consolidação, a captura da resposta e a melhoria automática de cada sessão. A busca por significado usa o modelo local padrão dele, e toda página é indexada antes das perguntas.
 
 ## Meta

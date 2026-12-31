@@ -57,6 +57,7 @@ var notices = map[string]string{
 	"aprovada":   "Proposta aprovada. Os agentes recebem o novo valor na próxima sessão.",
 	"recusada":   "Proposta recusada. Nada mudou na memória.",
 	"retirada":   "Item retirado da memória.",
+	"desfeita":   "Regra desfeita. Se ela tinha trocado um valor, o anterior voltou a valer.",
 	"reancorada": "Regra mantida. O código atual passou a ser a referência.",
 	"reenvio":    "Episódio devolvido à fila de extração.",
 	"decidida":   "Esse item já tinha sido decidido. A lista abaixo está atualizada.",
@@ -91,6 +92,9 @@ func New(st *store.Store, key *Key, origin string, paused func() string, log *sl
 	}))
 	mux.HandleFunc("POST /review/items/{id}/retract", p.act("retirada", func(r *http.Request) error {
 		return p.store.Retract(r.Context(), r.PathValue("id"))
+	}))
+	mux.HandleFunc("POST /review/items/{id}/undo", p.act("desfeita", func(r *http.Request) error {
+		return p.store.Undo(r.Context(), r.PathValue("id"))
 	}))
 	mux.HandleFunc("POST /review/items/{id}/reanchor", p.act("reancorada", func(r *http.Request) error {
 		return p.store.Reanchor(r.Context(), r.PathValue("id"))
@@ -131,6 +135,7 @@ type page struct {
 	Proposals []store.Proposal
 	Active    []store.ActiveItem
 	Drifted   []store.ActiveItem // os de Active cujo código mudou
+	Recent    []store.ActiveItem // os de Active que entraram sozinhos, ditados no pedido
 }
 
 func (p *Panel) render(w http.ResponseWriter, r *http.Request, status int, data page) {
@@ -175,6 +180,9 @@ func (p *Panel) load(ctx context.Context) (page, error) {
 	for _, item := range data.Active {
 		if len(item.Drift) > 0 {
 			data.Drifted = append(data.Drifted, item)
+		}
+		if item.Recent {
+			data.Recent = append(data.Recent, item)
 		}
 	}
 	return data, nil

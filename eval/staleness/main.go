@@ -200,6 +200,9 @@ func run(ctx context.Context, o options, key string, out io.Writer) (err error) 
 		return err
 	}
 	rep.Failed = len(q.Failed)
+	if ours.review.Auto, err = ours.dictated(ctx); err != nil {
+		return err
+	}
 	if rep.Notes, err = ours.notes(ctx); err != nil {
 		return err
 	}

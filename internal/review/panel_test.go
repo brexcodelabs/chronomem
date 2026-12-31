@@ -256,3 +256,49 @@ func TestPanelDrift(t *testing.T) {
 		t.Error("segundo clique sem aviso")
 	}
 }
+
+func TestPanelUndo(t *testing.T) {
+	f, k, b := openPanel(t)
+	job := func(said string) *store.Job {
+		f.Turn(t, store.Episode{UserIntent: said})
+		j, err := f.Store.ClaimEpisode(t.Context())
+		if err != nil || j == nil {
+			t.Fatalf("episódio = %v, %v", j, err)
+		}
+		return j
+	}
+	for _, value := range []string{"100", "200"} {
+		said := "a multa <b>vale</b> a partir de " + value
+		change := extractor.Item{Op: "ADD", Kind: "BUSINESS_RULE", TopicKey: "cobranca.multa", SingleValue: true, Scope: "project",
+			Title: "Multa a partir de R$ " + value, Body: "Multa a partir de R$ " + value + ".", Confidence: 0.9,
+			Evidence: []extractor.Evidence{{Source: extractor.SourceRequest, Quote: said}}}
+		if value == "200" {
+			one := 1
+			change.Op, change.TargetRef = "SUPERSEDE", &one
+		}
+		if err := f.Store.ApplyExtraction(t.Context(), job(said), []extractor.Item{change}, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := f.Text(t, `SELECT id::text FROM memory_items WHERE title LIKE '%200' AND upper_inf(recorded_during)`)
+	undo := "/review/items/" + id + "/undo"
+	if code, _ := b.post(t, undo, nil, b.url); code != http.StatusForbidden {
+		t.Errorf("desfez sem entrar: %d", code)
+	}
+	login := url.Values{"password": {password}, "code": {k.code(uint64(time.Now().Unix()) / totpStep)}}
+	_, body := b.post(t, "/review/login", login, b.url)
+	for _, want := range []string{"Ditadas por você", "a multa &lt;b&gt;vale&lt;/b&gt; a partir de 200", "volta a valer: Multa a partir de R$ 100", "Desfazer"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("falta %q no painel", want)
+		}
+	}
+	if code, _ := b.post(t, undo, nil, "https://golpe.example"); code != http.StatusForbidden {
+		t.Errorf("outro site desfez: %d", code)
+	}
+	if _, body := b.post(t, undo, nil, b.url); !strings.Contains(body, "Regra desfeita") || !strings.Contains(body, "Multa a partir de R$ 100") || strings.Contains(body, "R$ 200") {
+		t.Error("o valor anterior não voltou")
+	}
+	if _, body := b.post(t, undo, nil, b.url); !strings.Contains(body, "já tinha sido decidido") {
+		t.Error("segundo clique sem aviso")
+	}
+}
