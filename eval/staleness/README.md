@@ -24,7 +24,7 @@ Para escolher: `STALENESS_SUITE=regras`.
 | `regras`, 60 | 408d3c1 | 0 | 60 | 139 | 56 | 55 |
 | `regras`, 60 | c618643 | 39 | 60 | 56 | 59 | 57 |
 
-O ChronoMem não deu nenhum valor obsoleto nessas quatro execuções; o ai-memory deu 3 no total. Das 351 regras ditadas que entraram sozinhas, nenhuma trouxe valor errado. As mudanças retidas sem necessidade tinham três causas: confiança baixa do modelo em pedido claro, "5%" no pedido com 0.05 no código e contradição marcada em mudança que o pedido dizia. As três foram corrigidas depois.
+O ChronoMem não deu nenhum valor obsoleto nessas quatro execuções; o ai-memory deu 3 no total. Das 351 regras ditadas que entraram sozinhas, nenhuma trouxe valor errado, mas 2 encerraram uma regra de outro assunto, porque o modelo deu às duas a mesma chave. As mudanças retidas sem necessidade tinham três causas: confiança baixa do modelo em pedido claro, "5%" no pedido com 0.05 no código e contradição marcada em mudança que o pedido dizia. As três causas e o encerramento indevido foram corrigidos depois.
 
 ## O que roda
 

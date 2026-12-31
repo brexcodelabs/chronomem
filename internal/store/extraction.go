@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -144,6 +145,11 @@ func (s *Store) ApplyExtraction(ctx context.Context, j *Job, items []extractor.I
 	})
 }
 
+// Os mesmos itens que approve_item encerra: o alvo e quem ocupa o assunto de valor único.
+const wouldReplace = `SELECT o.title FROM memory_items n JOIN memory_items o ON o.project_id = n.project_id AND o.id <> n.id
+	 WHERE n.id = $1 AND n.status = 'pending_approval' AND o.status = 'active' AND upper_inf(o.recorded_during) AND upper_inf(o.valid_during)
+	   AND ((n.single_value AND o.topic_id = n.topic_id AND o.scope_key = n.scope_key) OR o.lineage_id = n.supersedes)`
+
 func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 	origin := j.origin(item.Evidence)
 	dictated := !j.Unproven && item.Dictated(j.Episode)
@@ -184,6 +190,17 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 		}
 	}
 	if dictated {
+		rows, err := tx.Query(ctx, wouldReplace, *lineage)
+		if err != nil {
+			return fmt.Errorf("ler o que a regra ditada encerraria: %w", err)
+		}
+		titles, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return fmt.Errorf("ler o que a regra ditada encerraria: %w", err)
+		}
+		if slices.ContainsFunc(titles, func(title string) bool { return !item.SameSubject(title) }) {
+			return nil // outra regra com o mesmo assunto: a pessoa decide
+		}
 		// A proposta recém-criada tem o id igual ao da linhagem. O banco ainda recusa contradição e turno atrasado.
 		if _, err := tx.Exec(ctx, `SELECT accept_dictated($1, $2)`, *lineage, j.EpisodeID); err != nil {
 			return fmt.Errorf("ativar regra ditada: %w", err)

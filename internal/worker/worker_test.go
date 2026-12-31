@@ -231,6 +231,24 @@ func TestDictatedRule(t *testing.T) {
 	}
 }
 
+// O modelo dá a duas regras o mesmo assunto, sem apontar alvo: a segunda não pode encerrar a primeira sozinha.
+func TestDictatedKeepsOtherRule(t *testing.T) {
+	f, model, w := setup(t)
+	for _, c := range []struct{ title, said string }{
+		{"Pedido mínimo de gaita de 12 unidades", "o pedido mínimo de gaita é de 12 unidades"},
+		{"Reposição de gaita abaixo de 49 unidades", "o estoque de gaita dispara reposição abaixo de 49 unidades"},
+	} {
+		model.answer = says(t, item{"topic_key": "estoque.gaita", "title": c.title, "body": c.title + ".", "evidence": quote("pedido", c.said)})
+		f.Turn(t, store.Episode{UserIntent: c.said, AssistantFinal: "feito"})
+		if w.step(t.Context()) != 0 {
+			t.Fatalf("não extraiu: %s", w.Paused())
+		}
+	}
+	if got := f.Text(t, summary); got != "1:active:user_prompt:BUSINESS_RULE 2:pending_approval:user_prompt:BUSINESS_RULE" {
+		t.Errorf("itens = %s", got)
+	}
+}
+
 func approveAll(t *testing.T, f *storetest.Fixture) {
 	t.Helper()
 	pending, err := f.Store.Proposals(t.Context())

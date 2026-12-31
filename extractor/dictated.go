@@ -30,13 +30,8 @@ func (it Item) Dictated(e Episode) bool {
 	if it.Doubtful || it.Op == "CONFIRM" || it.Confidence < dictatedConfidence {
 		return false
 	}
-	var said string
+	said := it.said()
 	var target *ActiveFact
-	for _, ev := range it.Evidence {
-		if ev.Source == SourceRequest {
-			said += " " + ev.Quote
-		}
-	}
 	plain := withoutAccent.Replace(strings.ToLower(said))
 	if said == "" || hedgeWords.MatchString(plain) || (it.Op == "CONTRADICTS" && !changeWords.MatchString(plain)) {
 		return false // pergunta e palpite não são ordem
@@ -52,7 +47,7 @@ func (it Item) Dictated(e Episode) bool {
 	saidWords, targetWords, titleWords := stems(said), map[string]bool{}, stems(it.Title)
 	if target != nil {
 		targetNumbers, targetWords = withUnits(target.Title+" "+target.Body), stems(target.Title+" "+target.Body)
-		if !sameSubject(target.Title, titleWords, saidWords) {
+		if !it.SameSubject(target.Title) {
 			return false
 		}
 	}
@@ -66,6 +61,16 @@ func (it Item) Dictated(e Episode) bool {
 		fresh, heard = news(stems(it.Body), targetWords, saidWords)
 	}
 	return heard > 0 && heard*2 >= fresh
+}
+
+func (it Item) said() string {
+	var said string
+	for _, ev := range it.Evidence {
+		if ev.Source == SourceRequest {
+			said += " " + ev.Quote
+		}
+	}
+	return said
 }
 
 // news conta o que as palavras trazem além do fato antigo e quanto disso o usuário disse.
@@ -82,8 +87,9 @@ func news(words, known, said map[string]bool) (fresh, heard int) {
 	return fresh, heard
 }
 
-// sameSubject evita que uma regra encerre outra só porque as duas moram no mesmo arquivo.
-func sameSubject(oldTitle string, title, said map[string]bool) bool {
+// SameSubject evita que uma regra ditada encerre outra só porque o modelo deu às duas o mesmo assunto.
+func (it Item) SameSubject(oldTitle string) bool {
+	title, said := stems(it.Title), stems(it.said())
 	total, kept := 0, 0
 	numbers := numberSet(oldTitle)
 	for w := range stems(oldTitle) {
