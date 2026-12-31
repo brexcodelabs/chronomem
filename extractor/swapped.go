@@ -11,10 +11,10 @@ var literal = regexp.MustCompile(`'[^']+'|"[^"]+"`)
 // swappedLine acha a única linha em que um nome entre aspas deu lugar a outro: canal = 'sms' vira canal = 'whatsapp'. O nome antigo
 // precisa estar na regra trocada e em nenhuma outra, e o novo, no título do item. Isso diz qual regra mudou mesmo quando o usuário
 // usou outras palavras para o assunto.
-func (it Item) swappedLine(e Episode) (string, bool) {
+func (it Item) swappedLine(e Episode) (line, renamed string, ok bool) {
 	at := it.target(e)
 	if at < 0 || !changeWords.MatchString(plainText(e.UserRequest)) {
-		return "", false
+		return "", "", false
 	}
 	var found []string
 	removed := map[string][]string{}
@@ -33,20 +33,21 @@ func (it Item) swappedLine(e Episode) (string, bool) {
 			removed[skeleton] = append(removed[skeleton], line)
 		case raw[0] == '+':
 			for _, old := range removed[skeleton] {
-				if it.namesSwap(old, line, e.ActiveFacts, at) {
+				if was, now, ok := it.namesSwap(old, line, e.ActiveFacts, at); ok {
 					found = append(found, line)
+					renamed = it.rename(e.ActiveFacts[at].Title, was, now)
 				}
 			}
 		}
 		previous = raw
 	}
 	if len(found) != 1 || len([]rune(found[0])) < minQuote || len([]rune(found[0])) > maxQuote {
-		return "", false
+		return "", "", false
 	}
-	return found[0], true
+	return found[0], renamed, true
 }
 
-func (it Item) namesSwap(old, line string, facts []ActiveFact, target int) bool {
+func (it Item) namesSwap(old, line string, facts []ActiveFact, target int) (string, string, bool) {
 	was, now := literal.FindAllString(old, -1), literal.FindAllString(line, -1)
 	changed := -1
 	for i := range min(len(was), len(now)) {
@@ -54,19 +55,38 @@ func (it Item) namesSwap(old, line string, facts []ActiveFact, target int) bool 
 			continue
 		}
 		if changed >= 0 {
-			return false // duas trocas na mesma linha: não dá para saber qual é a da regra
+			return "", "", false // duas trocas na mesma linha: não dá para saber qual é a da regra
 		}
 		changed = i
 	}
 	if changed < 0 || !mentions(it.Title, now[changed]) || mentions(facts[target].Title, now[changed]) {
-		return false
+		return "", "", false
 	}
 	for i, f := range facts {
 		if mentions(f.Title+" "+f.Body, was[changed]) != (i == target) {
-			return false
+			return "", "", false
 		}
 	}
-	return true
+	return was[changed], now[changed], true
+}
+
+// rename troca o nome antigo pelo novo no título da regra que já valia, com a grafia que o modelo usou. Devolve "" se o título não
+// traz o nome antigo.
+func (it Item) rename(old, was, now string) string {
+	from, to := asWritten(was), asWritten(now).FindString(it.Title)
+	if to == "" || len(from.FindAllString(old, -1)) != 1 {
+		return ""
+	}
+	return from.ReplaceAllLiteralString(old, to)
+}
+
+// asWritten casa o nome do código como ele aparece em texto: 'gerente_financeiro' é "gerente financeiro".
+func asWritten(name string) *regexp.Regexp {
+	words := strings.FieldsFunc(name, func(r rune) bool { return wordSeparator.MatchString(string(r)) })
+	for i, w := range words {
+		words[i] = regexp.QuoteMeta(w)
+	}
+	return regexp.MustCompile(`(?i)\b` + strings.Join(words, `[^\p{L}\p{N}]+`) + `\b`)
 }
 
 func (it Item) target(e Episode) int {

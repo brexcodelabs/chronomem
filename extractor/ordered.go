@@ -34,7 +34,7 @@ func (it Item) Ordered(e Episode) (Item, bool) {
 	}
 	line, ok := changedLine(e.Diff, target.Title, it.Title)
 	if !ok {
-		line, ok = it.swappedLine(e)
+		line, _, ok = it.swappedLine(e)
 		// O nome novo só está no código. O resto do título precisa vir da regra antiga ou do pedido.
 		ok = ok && !missing(stems(it.Title), stems(target.Title+" "+target.Body+" "+request+" "+line))
 	}
