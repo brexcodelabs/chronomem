@@ -6,10 +6,12 @@ Mede a qualidade do ChronoMem contra o ai-memory. Nasceu como portão do M3, que
 
 ## Conjuntos
 
-- `dificil` (padrão): 40 regras em `hard.json`, em 4 projetos, no meio de 240 regras de fundo que ninguém pergunta. São 8 de cada tipo: três regras parecidas no mesmo pedido em que só uma muda, código que muda sem o pedido explicar, três valores em sequência, valor antigo citado depois da mudança e pergunta com outras palavras. A busca por significado do ai-memory é obrigatória: o programa para antes de gastar se ela estiver desligada. Ainda não foi executado com modelo real.
+- `dificil` (padrão): 40 regras em `hard.json`, em 4 projetos, no meio de 240 regras de fundo que ninguém pergunta. São 8 de cada tipo: três regras parecidas no mesmo pedido em que só uma muda, código que muda sem o pedido explicar, três valores em sequência, valor antigo citado depois da mudança e pergunta com outras palavras. A busca por significado do ai-memory é obrigatória: o programa para antes de gastar se ela estiver desligada.
 - `regras`: o primeiro teste, com as 60 regras de `cases.json`.
 
 Para escolher: `STALENESS_SUITE=regras`.
+
+**Segundo conjunto, primeira execução (30/12/2026, horário de Brasília, commit bf88747, US$ 0,70):** certas no fim, de 40: ChronoMem 40, ai-memory 31, com 1 valor obsoleto do ai-memory. Esse 40 supõe que alguém aprovou as 327 propostas sem errar. Antes da revisão: ChronoMem 0, com 21 obsoletos e 19 "em revisão"; ai-memory 34, com 1 obsoleto. Em 8 casos o código muda sem o pedido explicar, e o "não sei" do ai-memory ali é uma resposta defensável. Os 21 obsoletos têm causa conhecida: o aviso de mudança pendente perdia espaço no contexto inicial e não aparecia na busca.
 
 ## O que roda
 

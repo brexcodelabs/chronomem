@@ -354,6 +354,57 @@ func TestConcurrentSessionsCreateOneProject(t *testing.T) {
 	}
 }
 
+// Com memória grande, o aviso de mudança pendente sumia do índice e a busca nunca o mostrava.
+func TestPendingChangeIsVisibleInLargeMemory(t *testing.T) {
+	f := start(t)
+	token := f.token(t, "maquina-a", "claude_code")
+	project := f.session(t, token, "s1", "/work/loja", nil)["project_id"].(string)
+	for i := range 80 {
+		f.rule(t, project, fmt.Sprintf("estoque.produto-%02d", i), fmt.Sprintf("Produto %02d repõe abaixo de 40 unidades", i), "Reposição abaixo de 40 unidades.", "2026-01-10")
+	}
+	f.rule(t, project, "frete.prazo-expresso", "Frete expresso custa 24 reais", "O frete expresso custa 24 reais.", "2026-01-10")
+	f.rule(t, project, "viagem.bagagem", "Bagagem de até 23 kg", "A bagagem vai até 23 kg.", "2026-01-10")
+	f.exec(t, `UPDATE memory_items SET needs_review = true WHERE title LIKE 'Produto %'`)
+	f.exec(t, `INSERT INTO code_anchors (lineage_id, module_id, rel_path, snippet, state)
+		SELECT m.lineage_id, p.id, 'a.ts', 'x = 40', 'changed' FROM memory_items m JOIN project_modules p ON p.project_id = m.project_id WHERE m.title LIKE 'Produto %'`)
+	propose := `SELECT propose_item($1, $2, NULL, 'BUSINESS_RULE', $3, $3, NULL, 'user_prompt', 0.9, '2026-06-01')`
+	f.exec(t, propose, project, "viagem.bagagem", "Bagagem de até 28 kg")
+	f.exec(t, propose, project, "frete.prazo-expressos", "Frete expresso custa 21 reais") // outro assunto, parecido
+
+	mc := f.connect(t, token)
+	index, problem := call(t, mc, "mem_index", map[string]any{"cwd": "/work/loja"})
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	alerts := fmt.Sprint(index["alerts"])
+	if !strings.Contains(alerts, "viagem.bagagem") || !strings.Contains(alerts, "frete.prazo-expresso") {
+		t.Errorf("mudança pendente fora dos alertas: %s", alerts)
+	}
+	for query, stale := range map[string]string{"bagagem": "23 kg", "frete expresso": "24 reais"} {
+		found, problem := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": query})
+		items, _ := found["items"].([]any)
+		if problem != "" || len(items) == 0 {
+			t.Fatalf("busca %q = %v %s", query, found, problem)
+		}
+		first := items[0].(map[string]any)
+		if !strings.Contains(first["title"].(string), stale) || first["pending_change"] != true {
+			t.Errorf("busca %q sem aviso: %v", query, first)
+		}
+		got, _ := call(t, mc, "mem_get", map[string]any{"ctx": index["ctx"], "refs": []any{first["ref"]}})
+		if !strings.Contains(fmt.Sprint(got), "pending_change:true") {
+			t.Errorf("item sem aviso: %v", got)
+		}
+		line, _ := call(t, mc, "mem_timeline", map[string]any{"ctx": index["ctx"], "ref": first["ref"]})
+		if line["pending_change"] != true {
+			t.Errorf("linha do tempo sem aviso: %v", line)
+		}
+	}
+	other, _ := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": "produto 07"})
+	if strings.Contains(fmt.Sprint(other), "pending_change:true") {
+		t.Errorf("aviso em regra sem mudança: %v", other)
+	}
+}
+
 func TestToolsEndToEnd(t *testing.T) {
 	f := start(t)
 	token := f.token(t, "maquina-a", "antigravity")

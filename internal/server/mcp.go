@@ -74,9 +74,10 @@ type timelineInput struct {
 }
 
 type timelineOutput struct {
-	Topic   string                `json:"topic"`
-	Entries []store.TimelineEntry `json:"entries"`
-	Omitted int                   `json:"omitted"`
+	Topic         string                `json:"topic"`
+	PendingChange bool                  `json:"pending_change"`
+	Entries       []store.TimelineEntry `json:"entries"`
+	Omitted       int                   `json:"omitted"`
 }
 
 type getInput struct {
@@ -261,7 +262,11 @@ func (s *Server) memTimeline(ctx context.Context, _ store.Identity, sess store.S
 	if errors.Is(err, store.ErrNotFound) {
 		return timelineOutput{}, errTopic
 	}
-	return timelineOutput{topic, entries, omitted}, err
+	if err != nil {
+		return timelineOutput{}, err
+	}
+	pending, err := s.store.TopicPending(ctx, sess, topic)
+	return timelineOutput{topic, pending, entries, omitted}, err
 }
 
 func (s *Server) memGet(ctx context.Context, _ store.Identity, sess store.Session, in getInput) (getOutput, error) {

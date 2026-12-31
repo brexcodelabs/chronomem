@@ -45,11 +45,19 @@
               },
               "text": {
                 "type": "string"
+              },
+              "pending_change": {
+                "type": "boolean"
+              },
+              "needs_review": {
+                "type": "boolean"
               }
             },
             "required": [
               "ref",
-              "text"
+              "text",
+              "pending_change",
+              "needs_review"
             ],
             "additionalProperties": false
           }
@@ -87,6 +95,9 @@
               },
               "token_cost": {
                 "type": "integer"
+              },
+              "pending_change": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -95,7 +106,8 @@
               "kind",
               "trust",
               "needs_review",
-              "token_cost"
+              "token_cost",
+              "pending_change"
             ],
             "additionalProperties": false
           }
@@ -217,6 +229,9 @@
               },
               "token_cost": {
                 "type": "integer"
+              },
+              "pending_change": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -225,7 +240,8 @@
               "kind",
               "trust",
               "needs_review",
-              "token_cost"
+              "token_cost",
+              "pending_change"
             ],
             "additionalProperties": false
           }
@@ -251,7 +267,7 @@
   {
     "name": "mem_timeline",
     "title": "Linha do tempo de um assunto",
-    "description": "Como um assunto evoluiu: cada valor, de quando até quando valeu e por quê. Informe ref ou topic. Use antes de afirmar que um comportamento é antigo, novo ou errado.",
+    "description": "Como um assunto evoluiu: cada valor, de quando até quando valeu e por quê. Informe ref ou topic. Use antes de afirmar que um comportamento é antigo, novo ou errado. pending_change avisa que uma troca espera aprovação e o valor vigente não é certo.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -336,12 +352,16 @@
         "omitted": {
           "type": "integer",
           "minimum": 0
+        },
+        "pending_change": {
+          "type": "boolean"
         }
       },
       "required": [
         "topic",
         "entries",
-        "omitted"
+        "omitted",
+        "pending_change"
       ],
       "additionalProperties": false
     },
@@ -460,6 +480,9 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "pending_change": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -471,7 +494,8 @@
               "valid_from",
               "valid_until",
               "needs_review",
-              "anchors"
+              "anchors",
+              "pending_change"
             ],
             "additionalProperties": false
           }

@@ -33,6 +33,29 @@ func TestPackIndexRespectsBudgetAndOrder(t *testing.T) {
 	}
 }
 
+func TestPackIndexKeepsPendingAlerts(t *testing.T) {
+	var rows []indexRow
+	var alerts []Alert
+	for i := range 80 {
+		rows = append(rows, indexRow{Entry{Ref: i + 1, Title: fmt.Sprintf("Regra número %d sobre o produto", i), Kind: "BUSINESS_RULE", PendingChange: i == 3}, "corpo longo da regra do produto"})
+		alerts = append(alerts, Alert{"drift", fmt.Sprintf("estoque.produto-%d", i), i + 1})
+	}
+	out := packIndex(rows, append(alerts, Alert{"pending_change", "viagem.bagagem", 90}), 80)
+	if len(out.Alerts) == 0 || out.Alerts[0].Type != "pending_change" || !out.Rules[3].PendingChange {
+		t.Errorf("a mudança pendente sumiu: %+v", out.Alerts)
+	}
+	used := 0
+	for _, r := range out.Rules {
+		used += tokens(r.Text)
+	}
+	for _, a := range out.Alerts {
+		used += tokens(a.Topic)
+	}
+	if used > indexBudget {
+		t.Errorf("%d tokens", used)
+	}
+}
+
 func TestCutKeepsFirstItem(t *testing.T) {
 	cost := func(n int) int { return n }
 	if kept, omitted := cut([]int{900, 1}, 500, cost); len(kept) != 1 || omitted != 1 {

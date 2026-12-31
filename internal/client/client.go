@@ -202,15 +202,19 @@ func (a *API) ReportAnchors(ctx context.Context, ctxID string, reports []AnchorR
 
 type Index struct {
 	Rules []struct {
-		Ref  int    `json:"ref"`
-		Text string `json:"text"`
+		Ref           int    `json:"ref"`
+		Text          string `json:"text"`
+		PendingChange bool   `json:"pending_change"`
+		NeedsReview   bool   `json:"needs_review"`
 	} `json:"rules"`
 	Items []struct {
-		Ref       int    `json:"ref"`
-		Title     string `json:"title"`
-		Kind      string `json:"kind"`
-		Trust     string `json:"trust"`
-		TokenCost int    `json:"token_cost"`
+		Ref           int    `json:"ref"`
+		Title         string `json:"title"`
+		Kind          string `json:"kind"`
+		Trust         string `json:"trust"`
+		PendingChange bool   `json:"pending_change"`
+		NeedsReview   bool   `json:"needs_review"`
+		TokenCost     int    `json:"token_cost"`
 	} `json:"items"`
 	Alerts []struct {
 		Type  string `json:"type"`

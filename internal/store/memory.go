@@ -17,6 +17,7 @@ import (
 const (
 	indexBudget    = 1000
 	rulesBudget    = 700
+	alertsBudget   = 200 // reservado: regra demais não pode esconder que uma delas está em revisão
 	searchBudget   = 400
 	timelineBudget = 600
 	getBudget      = 2000
@@ -32,18 +33,26 @@ const current = `m.status = 'active' AND upper_inf(m.recorded_during) AND m.vali
 
 const trust = `CASE WHEN m.approved_by IS NULL THEN 'observed' ELSE 'approved' END`
 
+// pendingChange: existe proposta esperando aprovação que trocaria este item. São os mesmos casos que o painel mostra como troca.
+const pendingChange = `EXISTS (SELECT 1 FROM memory_items w WHERE w.project_id = m.project_id AND w.status = 'pending_approval'
+	AND (w.supersedes = m.lineage_id OR (w.scope_key = m.scope_key
+	     AND ((w.single_value AND w.topic_id = m.topic_id) OR w.similar_topic = m.topic_id))))`
+
 type Rule struct {
-	Ref  int    `json:"ref"`
-	Text string `json:"text"`
+	Ref           int    `json:"ref"`
+	Text          string `json:"text"`
+	PendingChange bool   `json:"pending_change"`
+	NeedsReview   bool   `json:"needs_review"`
 }
 
 type Entry struct {
-	Ref         int    `json:"ref"`
-	Title       string `json:"title"`
-	Kind        string `json:"kind"`
-	Trust       string `json:"trust"`
-	NeedsReview bool   `json:"needs_review"`
-	TokenCost   int    `json:"token_cost"`
+	Ref           int    `json:"ref"`
+	Title         string `json:"title"`
+	Kind          string `json:"kind"`
+	Trust         string `json:"trust"`
+	NeedsReview   bool   `json:"needs_review"`
+	PendingChange bool   `json:"pending_change"`
+	TokenCost     int    `json:"token_cost"`
 }
 
 type Alert struct {
@@ -104,7 +113,7 @@ func (s *Store) buildIndex(ctx context.Context, key indexKey) (Index, error) {
 	}
 	// Prioridade do blueprint: regras, arquitetura do módulo atual, lições, features.
 	rows, err := s.pool.Query(ctx, `
-		SELECT m.ref, m.title, m.kind::text, `+trust+`, m.needs_review, m.token_cost, m.body
+		SELECT m.ref, m.title, m.kind::text, `+trust+`, m.needs_review, `+pendingChange+`, m.token_cost, m.body
 		  FROM memory_items m
 		 WHERE m.project_id = $1 AND (m.module_id IS NULL OR m.module_id = $2) AND `+current+`
 		 ORDER BY CASE WHEN m.kind = 'BUSINESS_RULE' THEN 0
@@ -117,7 +126,7 @@ func (s *Store) buildIndex(ctx context.Context, key indexKey) (Index, error) {
 	}
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (indexRow, error) {
 		var r indexRow
-		err := row.Scan(&r.Ref, &r.Title, &r.Kind, &r.Trust, &r.NeedsReview, &r.TokenCost, &r.Body)
+		err := row.Scan(&r.Ref, &r.Title, &r.Kind, &r.Trust, &r.NeedsReview, &r.PendingChange, &r.TokenCost, &r.Body)
 		return r, err
 	})
 	if err != nil {
@@ -127,8 +136,7 @@ func (s *Store) buildIndex(ctx context.Context, key indexKey) (Index, error) {
 	rows, err = s.pool.Query(ctx, `
 		SELECT DISTINCT ON (a.type, t.key) a.type, t.key, a.ref FROM (
 		  SELECT 'pending_change' AS type, m.topic_id, m.ref FROM memory_items m
-		    JOIN memory_items n ON n.topic_id = m.topic_id AND n.scope_key = m.scope_key AND n.status = 'pending_approval'
-		   WHERE m.project_id = $1 AND (m.module_id IS NULL OR m.module_id = $2) AND `+current+`
+		   WHERE m.project_id = $1 AND (m.module_id IS NULL OR m.module_id = $2) AND `+current+` AND `+pendingChange+`
 		  UNION ALL
 		  SELECT 'drift', m.topic_id, m.ref FROM memory_items m
 		    JOIN code_anchors c ON c.lineage_id = m.lineage_id AND c.state IN ('changed', 'missing')
@@ -159,7 +167,15 @@ func packIndex(found []indexRow, alerts []Alert, total int) Index {
 	for _, r := range found[:split] {
 		full += tokens(r.Body)
 	}
-	used := 0
+	// Sem espaço para todos, a mudança pendente vem antes do drift: com ela, nem o valor antigo nem o novo é certo.
+	order := []string{"pending_change", "contradiction", "drift"}
+	slices.SortStableFunc(alerts, func(a, b Alert) int { return slices.Index(order, a.Type) - slices.Index(order, b.Type) })
+	alerts, _ = cut(alerts, alertsBudget, func(a Alert) int { return tokens(a.Topic) })
+	reserved := 0
+	for _, a := range alerts {
+		reserved += tokens(a.Topic)
+	}
+	used := reserved
 	fits := func(cost int) bool {
 		if used+cost > indexBudget {
 			return false
@@ -175,14 +191,9 @@ func packIndex(found []indexRow, alerts []Alert, total int) Index {
 		if !fits(tokens(text)) {
 			break
 		}
-		out.Rules = append(out.Rules, Rule{r.Ref, text})
+		out.Rules = append(out.Rules, Rule{r.Ref, text, r.PendingChange, r.NeedsReview})
 	}
-	for _, a := range alerts {
-		if !fits(tokens(a.Topic)) {
-			break
-		}
-		out.Alerts = append(out.Alerts, a)
-	}
+	out.Alerts = append(out.Alerts, alerts...)
 	for _, r := range found[split:] {
 		if !fits(tokens(r.Title)) {
 			break
@@ -217,7 +228,7 @@ func (s *Store) Search(ctx context.Context, sess Session, query string, limit in
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	rows, err := s.pool.Query(ctx, `
-		SELECT f.ref, f.title, f.kind::text, `+trust+`, f.needs_review, f.token_cost
+		SELECT f.ref, f.title, f.kind::text, `+trust+`, f.needs_review, `+pendingChange+`, f.token_cost
 		  FROM mem_search($1, $2, p_module => $3, p_limit => $4) WITH ORDINALITY
 		       AS f(ref, title, kind, origin, needs_review, token_cost, valid_from, score, found_by, n)
 		  JOIN memory_items m ON m.project_id = $1 AND m.ref = f.ref AND m.status = 'active'
@@ -257,6 +268,18 @@ func (s *Store) TopicOf(ctx context.Context, sess Session, ref int) (string, err
 		return "", fmt.Errorf("procurar assunto: %w", err)
 	}
 	return key, nil
+}
+
+// TopicPending diz se algum valor vigente do assunto tem uma troca esperando aprovação.
+func (s *Store) TopicPending(ctx context.Context, sess Session, topic string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	var pending bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM memory_items m JOIN topics t ON t.id = m.topic_id
+		WHERE m.project_id = $1 AND t.key = $2 AND `+current+` AND `+pendingChange+`)`, sess.ProjectID, withoutNUL(topic)).Scan(&pending); err != nil {
+		return false, fmt.Errorf("procurar mudança pendente: %w", err)
+	}
+	return pending, nil
 }
 
 // Timeline sai em ordem cronológica; no corte, ficam os valores mais recentes.
@@ -303,15 +326,16 @@ type Anchor struct {
 }
 
 type Item struct {
-	Ref         int        `json:"ref"`
-	Kind        string     `json:"kind"`
-	Trust       string     `json:"trust"`
-	Title       string     `json:"title"`
-	Body        string     `json:"body"`
-	ValidFrom   time.Time  `json:"valid_from"`
-	ValidUntil  *time.Time `json:"valid_until"`
-	NeedsReview bool       `json:"needs_review"`
-	Anchors     []Anchor   `json:"anchors"`
+	Ref           int        `json:"ref"`
+	Kind          string     `json:"kind"`
+	Trust         string     `json:"trust"`
+	Title         string     `json:"title"`
+	Body          string     `json:"body"`
+	ValidFrom     time.Time  `json:"valid_from"`
+	ValidUntil    *time.Time `json:"valid_until"`
+	NeedsReview   bool       `json:"needs_review"`
+	PendingChange bool       `json:"pending_change"`
+	Anchors       []Anchor   `json:"anchors"`
 }
 
 // Items devolve os itens na ordem pedida. Um item pendente ou recusado conta como não encontrado: não é memória ainda.
@@ -320,7 +344,7 @@ func (s *Store) Items(ctx context.Context, sess Session, refs []int) (found []It
 	defer cancel()
 	rows, err := s.pool.Query(ctx, `
 		SELECT DISTINCT ON (m.ref) m.ref, m.kind::text, `+trust+`, m.title, m.body,
-		       lower(m.valid_during), upper(m.valid_during), m.needs_review,
+		       lower(m.valid_during), upper(m.valid_during), m.needs_review, `+pendingChange+` AND `+current+`,
 		       coalesce((SELECT jsonb_agg(jsonb_build_object('path', c.rel_path, 'symbol', c.symbol, 'state', c.state)
 		                                  ORDER BY c.rel_path, c.id)
 		                   FROM code_anchors c WHERE c.lineage_id = m.lineage_id), '[]')
