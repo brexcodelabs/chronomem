@@ -369,7 +369,9 @@ func TestPendingChangeIsVisibleInLargeMemory(t *testing.T) {
 		SELECT m.lineage_id, p.id, 'a.ts', 'x = 40', 'changed' FROM memory_items m JOIN project_modules p ON p.project_id = m.project_id WHERE m.title LIKE 'Produto %'`)
 	propose := `SELECT propose_item($1, $2, NULL, 'BUSINESS_RULE', $3, $3, NULL, 'user_prompt', 0.9, '2026-06-01')`
 	f.exec(t, propose, project, "viagem.bagagem", "Bagagem de até 28 kg")
-	f.exec(t, propose, project, "frete.prazo-expressos", "Frete expresso custa 21 reais") // outro assunto, parecido
+	f.exec(t, `SELECT propose_item($1, 'frete.outro-nome', NULL, 'BUSINESS_RULE', 'Frete expresso custa 21 reais', 'O frete expresso custa 21 reais.', NULL, 'user_prompt', 0.9, '2026-06-01', true,
+		(SELECT ref FROM memory_items WHERE title LIKE 'Frete expresso custa 24%'))`, project)
+	f.exec(t, propose, project, "estoque.produto-077", "Produto 077 repõe abaixo de 12 unidades") // assunto só parecido
 
 	mc := f.connect(t, token)
 	index, problem := call(t, mc, "mem_index", map[string]any{"cwd": "/work/loja"})
@@ -399,7 +401,7 @@ func TestPendingChangeIsVisibleInLargeMemory(t *testing.T) {
 			t.Errorf("linha do tempo sem aviso: %v", line)
 		}
 	}
-	other, _ := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": "produto 07"})
+	other, _ := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": "produto 07 repõe"})
 	if strings.Contains(fmt.Sprint(other), "pending_change:true") {
 		t.Errorf("aviso em regra sem mudança: %v", other)
 	}

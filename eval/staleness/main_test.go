@@ -16,6 +16,7 @@ import (
 
 	"github.com/brexcodelabs/chronomem/extractor"
 	"github.com/brexcodelabs/chronomem/internal/dbtest"
+	"github.com/brexcodelabs/chronomem/internal/store"
 )
 
 func TestCases(t *testing.T) {
@@ -59,6 +60,14 @@ func TestScore(t *testing.T) {
 	}
 	if got := c.score(answer{Value: "200", Status: "em_revisao"}); got != unsure {
 		t.Errorf("em revisão: %s", got)
+	}
+}
+
+func TestSourceReadsDiffQuotes(t *testing.T) {
+	c := &testCase{Turns: []turn{{Request: "orçamento vale por 15 dias", Code: "const VALIDADE_DIAS = 15"}, {Request: "corrige o pdf", Code: "const VALIDADE_DIAS = 20"}}}
+	p := store.Proposal{Project: folderName(0), Quotes: []store.Quote{{Quote: "-const VALIDADE_DIAS = 15\n+const VALIDADE_DIAS = 20"}}}
+	if found, n := source([]*testCase{c}, 1, p); found != c || n != 1 {
+		t.Errorf("turno %d de %v", n, found)
 	}
 }
 

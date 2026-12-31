@@ -350,9 +350,12 @@ func source(cases []*testCase, played int, p store.Proposal) (*testCase, int) {
 				continue
 			}
 			for _, q := range p.Quotes {
-				quote := strings.TrimSpace(strings.TrimLeft(q.Quote, "+- "))
-				if quote != "" && (strings.Contains(c.Turns[n].Request, quote) || strings.Contains(c.Turns[n].Code, quote)) {
-					return c, n
+				// A citação do diff pode trazer a linha antiga e a nova; a que identifica o turno é a que existe nele.
+				for line := range strings.Lines(q.Quote) {
+					quote := strings.TrimSpace(strings.TrimLeft(line, "+- "))
+					if quote != "" && (strings.Contains(c.Turns[n].Request, quote) || strings.Contains(c.Turns[n].Code, quote)) {
+						return c, n
+					}
 				}
 			}
 		}

@@ -33,10 +33,10 @@ const current = `m.status = 'active' AND upper_inf(m.recorded_during) AND m.vali
 
 const trust = `CASE WHEN m.approved_by IS NULL THEN 'observed' ELSE 'approved' END`
 
-// pendingChange: existe proposta esperando aprovação que trocaria este item. São os mesmos casos que o painel mostra como troca.
+// pendingChange: existe proposta esperando aprovação que trocaria este item. Assunto só parecido não conta: na comparação de
+// 30/12/2026, as 50 sugestões de assunto parecido eram de outra coisa (margem do teclado e do tablet), e as 48 trocas propostas tinham alvo.
 const pendingChange = `EXISTS (SELECT 1 FROM memory_items w WHERE w.project_id = m.project_id AND w.status = 'pending_approval'
-	AND (w.supersedes = m.lineage_id OR (w.scope_key = m.scope_key
-	     AND ((w.single_value AND w.topic_id = m.topic_id) OR w.similar_topic = m.topic_id))))`
+	AND (w.supersedes = m.lineage_id OR (w.single_value AND w.scope_key = m.scope_key AND w.topic_id = m.topic_id)))`
 
 type Rule struct {
 	Ref           int    `json:"ref"`
