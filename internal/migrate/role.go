@@ -9,7 +9,7 @@ import (
 )
 
 // O servidor lê tudo e só grava direto identidade, sessão, episódio e custo.
-var writable = []string{"machines", "api_tokens", "projects", "project_modules", "module_paths", "agent_sessions", "episodes", "llm_calls"}
+var writable = []string{"machines", "api_tokens", "projects", "project_modules", "module_paths", "agent_sessions", "episodes", "llm_calls", "review_sessions"}
 
 // A memória só muda por estas funções, que aplicam a quarentena com as permissões do dono.
 var callable = []string{"propose_item", "confirm_item", "add_evidence", "approve_item", "close_pending", "expire_pending", "retract_item",
