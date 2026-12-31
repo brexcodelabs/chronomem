@@ -57,6 +57,8 @@ func TestRequestedChangeIsNotHeld(t *testing.T) {
 			"Check-in internacional com 4 horas de antecedência", four, "", "", Evidence{SourceDiff, "internacional: 4"}, false},
 		"número de outra coisa": {"agora mostra 4 colunas na tela do painel", hours, three, "const HORAS = { nacional: 1, internacional: 3, fretado: 2 }", "const HORAS = { nacional: 1, internacional: 4, fretado: 2 }", "CONTRADICTS",
 			"Check-in internacional com 4 horas de antecedência", four, "", "", Evidence{SourceDiff, "internacional: 4"}, false},
+		"nome que já estava no corpo": {back, gcs, "As imagens dos produtos ficam no Google Cloud Storage, que substituiu o S3. O armazenamento é 'gcs'.", "const armazenamento = 'gcs'", "const armazenamento = 's3'", "SUPERSEDE",
+			"Imagens de produtos ficam no S3", "As imagens dos produtos ficam no Amazon S3. O armazenamento no Google Cloud Storage (GCS) foi revertido.", "", "", Evidence{SourceRequest, back}, true},
 		"título com palavra a mais": {queue, rabbit, "O serviço de e-mail usa RabbitMQ.", "const fila = criarFila('rabbitmq')", "const fila = criarFila('sqs')", "SUPERSEDE",
 			"Fila do e-mail passa a ser SQS", "O serviço de e-mail usa Amazon SQS como fila de mensagens. A escolha foi feita pela infraestrutura.", "", "Fila do serviço de e-mail é SQS", Evidence{SourceRequest, queue}, true},
 		"título com outras palavras": {channel, sms, smsBody, "const canal = 'sms'", "const canal = 'whatsapp'", "CONTRADICTS",

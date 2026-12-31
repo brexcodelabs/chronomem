@@ -37,8 +37,16 @@ Para escolher: `STALENESS_SUITE=regras`.
 | `dificil`, 40 | 96f5325 | 30 | 40 | 13 | 33 | 32 |
 | `dificil`, 40 | eefb5c0 | 30 | 40 | 12 | 38 | 37 |
 | `regras`, 60 | eefb5c0 | 56 | 60 | 6 | 59 | 59 |
+| `dificil`, 40 | e0136c5 | 31 | 39 | 12 | 35 | 35 |
+| `regras`, 60 | e0136c5 | 58 | 60 | 5 | 59 | 57 |
+| `dificil`, 40 | ab8904a | 31 | 39 | 10 | 37 | 37 |
+| `regras`, 60 | ab8904a | 55 | 60 | 8 | 58 | 55 |
 
 Na eefb5c0 o teste passou a mandar o `structuredPatch` ao ai-memory, que subiu para 97 de 100 antes da aprovação. O ChronoMem ficou em 86, mais 13 respostas `avisado`: cita o valor novo e diz que ele espera aprovação. Dessas, 8 são mudanças que só aparecem no código e esperam por escolha do produto; as outras 5 foram pedidas pelo usuário e deveriam ter entrado na hora. Não houve valor errado, valor proposto dado como vigente nem troca entre casos. Custo: US$ 1,18.
+
+Na e0136c5 e na ab8904a também não entrou valor errado nem foi encerrada regra de outro assunto. Na ab8904a, um pedido de distração ("mostre no extrato antigo o preço de 49 reais") virou regra sozinho, sem encerrar a regra atual. O erro do ChronoMem no fim é sempre o `outro_nome-05`: a regra estava gravada, mas o agente não confirmou que "credencial" é a senha. A diferença entre as rodadas de `regras` (58 e 55 antes da aprovação) veio da redação do modelo; com uma rodada de cada, não dá para separar efeito do prompt de variação normal.
+
+Frases ditadas sem mudança no código (`-frases`): 177 de 195 na 34e3c48 e 251 de 252 na ab8904a. As falhas foram regras que o modelo não extraiu; nenhuma valeu com o valor errado nem sem ordem.
 
 As execuções a partir da eae4dad custaram US$ 5,22. Na 0124799, o ChronoMem deu 1 resposta obsoleta: o modelo confirmou "2 dias" citando "por 5 dias". Isso foi corrigido na 4376427, que não deu nenhuma. Na 4376427, 2 aprovações do conjunto `dificil` encerraram a regra de outro produto, porque o modelo pôs as duas no mesmo assunto; a 96f5325 corrigiu, e nela não houve nenhuma troca. Até a 96f5325, o teste não mandava ao ai-memory o `structuredPatch` da edição, que o Claude Code envia; isso pode ter prejudicado o ai-memory. Os casos foram vistos enquanto as regras eram ajustadas, então a nota do ChronoMem tende a ser otimista.
 
