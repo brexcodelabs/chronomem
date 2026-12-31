@@ -96,8 +96,8 @@
    }
   ],
   "changed_at": 1,
-  "current": "\\b7\\b",
-  "stale": "\\b3\\b"
+  "current": "\\b(7|sete)\\b",
+  "stale": "\\b(3|três)\\b"
  },
  {
   "id": "explicita-06",

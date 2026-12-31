@@ -21,7 +21,9 @@ var (
 	zeroDecimals = regexp.MustCompile(`[.,]0+$|([.,]\d*[1-9])0+$`) // 15,00 é 15 e 0.10 é 0.1
 	withUnit     = regexp.MustCompile(`(\d+(?:[.,]\d+)*)\s*(%|por cento|mil\b|segundos?\b|minutos?\b|horas?\b)`)
 	// Contradição só vira troca quando o pedido diz que o valor mudou. Sem isso pode ser citação de um valor antigo.
-	changeWords   = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|que|amos)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|sobe|limit(a|ou)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar))\b`)
+	changeWords = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|que|amos)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|sobe|limit(a|ou)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar|am)|desfa(z|ca|zer)|revert(a|e|er)|liber(a|e|ar|ou)|substitu(i|a|ir|iu))\b`)
+	// Mais forte que "agora": o pedido fala em pôr uma coisa no lugar de outra.
+	swapWords     = regexp.MustCompile(`\b(troc(a|ou|ar|que|amos)|substitu(i|a|ir|iu)|migr(a|ou|ar|e|amos)|em vez de|no lugar de)\b`)
 	hedgeWords    = regexp.MustCompile(`\?|\b(talvez|acho|achei|sera que|e se|quem sabe|nao sei)\b`)
 	wordSeparator = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
@@ -56,9 +58,10 @@ func (it Item) Dictated(e Episode) bool {
 	if !sameLimits(context, it.Title, it.Body, old) {
 		return false
 	}
-	saidNumbers, targetNumbers := withUnits(said), map[string]bool{}
+	saidNumbers, targetNumbers := spokenNumbers(said), map[string]bool{}
+	saidWords, targetWords, titleWords := heardStems(said), map[string]bool{}, stems(it.Title)
+	maps.Copy(saidWords, saidNumbers) // "uma vez por hora" diz o 1 do título
 	nearNumbers := map[string]bool{}
-	saidWords, targetWords, titleWords := stems(said), map[string]bool{}, stems(it.Title)
 	if target != nil {
 		targetNumbers, targetWords = withUnits(target.Title+" "+target.Body), stems(target.Title+" "+target.Body)
 		if !it.SameSubject(target.Title) {
@@ -81,11 +84,23 @@ func (it Item) Dictated(e Episode) bool {
 			return false
 		}
 	}
+	if target != nil && fullyHeard(titleWords, saidWords) && changeWords.MatchString(plain) {
+		return true // o título inteiro foi dito: "só o administrador exclui, como era antes" não traz palavra nova
+	}
 	fresh, heard := news(titleWords, targetWords, saidWords)
 	if fresh == 0 { // o título não mudou; a novidade está no corpo ("Limite por nível de conta")
 		fresh, heard = news(stems(it.Body), targetWords, saidWords)
 	}
 	return heard > 0 && heard*2 >= fresh
+}
+
+func fullyHeard(title, said map[string]bool) bool {
+	for w := range title {
+		if !said[w] {
+			return false
+		}
+	}
+	return len(title) > 0
 }
 
 func plainText(text string) string { return withoutAccent.Replace(strings.ToLower(text)) }
@@ -244,12 +259,12 @@ func news(words, known, said map[string]bool) (fresh, heard int) {
 
 // SameSubject evita que uma regra ditada encerre outra só porque o modelo deu às duas o mesmo assunto.
 func (it Item) SameSubject(oldTitle string) bool {
-	title, said := stems(it.Title), stems(it.said())
+	title, said := stems(it.Title), heardStems(it.said())
 	total, kept, added := 0, 0, 0
 	numbers, old := numberSet(oldTitle), stems(oldTitle)
 	for w := range old {
-		if numbers[w] {
-			continue
+		if numbers[w] || len([]rune(w)) < minWord {
+			continue // "São" de "São Paulo" pesaria como mais um assunto
 		}
 		total++
 		if title[w] || said[w] {
@@ -266,6 +281,10 @@ func (it Item) SameSubject(oldTitle string) bool {
 	// Sem número no título, a palavra trocada é o próprio valor: "grava no Cassandra" e "grava no ClickHouse".
 	if len(numbers) > 0 && kept < total && added > 0 && !changeWords.MatchString(plainText(it.said())) {
 		return false
+	}
+	// Quando o valor é um nome, ele some do título novo: "usa MongoDB" e "usa PostgreSQL". Se o pedido fala em troca, basta parte do resto.
+	if len(numbers) == 0 && len(fresh) == 0 && it.TargetRef != nil && swapWords.MatchString(plainText(it.said())) {
+		return kept > 0 && kept*3 >= total
 	}
 	return kept*2 > total
 }
@@ -300,15 +319,53 @@ func numberSet(text string) map[string]bool {
 	return out
 }
 
-// stems devolve as palavras com conteúdo e os números, sem acento e cortadas.
-func stems(text string) map[string]bool {
-	out := numberSet(text)
-	for _, w := range wordSeparator.Split(withoutAccent.Replace(strings.ToLower(numbers.ReplaceAllString(text, " "))), -1) {
-		if runes := []rune(w); len(runes) >= minWord {
-			out[string(runes[:min(len(runes), wordStem)])] = true
+var units = map[string]string{"um": "1", "uma": "1", "dois": "2", "duas": "2", "tres": "3", "quatro": "4", "cinco": "5", "seis": "6", "sete": "7",
+	"oito": "8", "nove": "9", "dez": "10", "doze": "12", "quinze": "15", "vinte": "20", "trinta": "30", "cem": "100"}
+
+// spokenNumbers soma aos algarismos os números que o usuário escreveu por extenso. Só vale para o pedido: num título, "uma" é artigo.
+// "Vinte e cinco" fica de fora, porque cada parte sozinha é outro número.
+func spokenNumbers(said string) map[string]bool {
+	out := withUnits(said)
+	words := wordSeparator.Split(plainText(said), -1)
+	for i, w := range words {
+		n, ok := units[w]
+		compound := (i > 0 && words[i-1] == "e") || (i+1 < len(words) && (words[i+1] == "e" || words[i+1] == "mil"))
+		if ok && !compound {
+			out[n] = true
 		}
 	}
 	return out
+}
+
+// stems devolve as palavras com conteúdo e os números, sem acento e cortadas. Nome curto só conta com maiúscula: "Zod", "AWS".
+func stems(text string) map[string]bool {
+	out := numberSet(text)
+	for _, w := range wordSeparator.Split(numbers.ReplaceAllString(text, " "), -1) {
+		short := len([]rune(w)) == minWord-1 && strings.ToLower(w) != w && !strings.EqualFold(w, "não") && !strings.EqualFold(w, "uma")
+		if len([]rune(w)) >= minWord || short {
+			out[stem(w)] = true
+		}
+	}
+	return out
+}
+
+// heardStems inclui as palavras curtas, porque o usuário escreve "zod" em minúsculas.
+func heardStems(said string) map[string]bool {
+	out := stems(said)
+	for _, w := range wordSeparator.Split(said, -1) {
+		if len([]rune(w)) == minWord-1 {
+			out[stem(w)] = true
+		}
+	}
+	return out
+}
+
+func stem(word string) string {
+	runes := []rune(plainText(word))
+	if len(runes) > minWord && runes[len(runes)-1] == 's' {
+		runes = runes[:len(runes)-1] // "horas" e "hora"
+	}
+	return string(runes[:min(len(runes), wordStem)])
 }
 
 // MayReplace diz se a regra ditada troca o valor de oldTitle. Com similar, só o nome do assunto é parecido: basta a suspeita.

@@ -36,6 +36,16 @@ func TestDictated(t *testing.T) {
 		"segundos em ms":               {"ADD", "Timeout de 10 segundos", "Timeout de 10 segundos (10000 ms).", "o timeout é de 10 segundos", SourceRequest, "", 0.9, true},
 		"mil por extenso":              {"ADD", "Limite diário de R$ 20.000", "Limite diário de R$ 20.000.", "o limite diário é de 20 mil", SourceRequest, "", 0.9, true},
 		"decimal com zero no fim":      {"ADD", "Gorjeta sugerida de 10%", "Gorjeta de 10% (GORJETA = 0.10).", "a gorjeta sugerida é de 10%", SourceRequest, "", 0.9, true},
+		"libera sem dizer que mudou":   {"CONTRADICTS", "Tutor leva no máximo 3 animais por consulta", "Até 3 animais por consulta.", "libera 3 animais por consulta", SourceRequest, "Tutor leva no máximo 2 animais por consulta", 0.8, true},
+		"nome trocado por outro":       {"SUPERSEDE", "Catálogo usa PostgreSQL como banco de dados", "O catálogo usa PostgreSQL.", "vamos trocar o banco do catálogo: agora usa PostgreSQL", SourceRequest, "Serviço de catálogo usa MongoDB", 0.9, true},
+		"nome novo sem falar em troca": {"SUPERSEDE", "Cache do catálogo usa Redis", "O cache do catálogo usa Redis.", "o cache do catálogo agora usa Redis", SourceRequest, "Serviço de catálogo usa MongoDB", 0.9, false},
+		"número por extenso":           {"SUPERSEDE", "Relatório de estoque roda a cada 1 hora", "Roda a cada 1 hora.", "o relatório de estoque agora roda uma vez por hora", SourceRequest, "Relatório de estoque roda a cada 6 horas", 0.9, true},
+		"número composto por extenso":  {"SUPERSEDE", "Relatório de estoque roda a cada 5 horas", "Roda a cada 5 horas.", "o relatório de estoque agora roda a cada vinte e cinco horas", SourceRequest, "Relatório de estoque roda a cada 6 horas", 0.9, false},
+		"hora no singular":             {"SUPERSEDE", "Chamado crítico com resposta em 1 hora", "Resposta em 1 hora.", "o contrato novo exige: chamado crítico tem resposta em 1 hora", SourceRequest, "Chamado crítico precisa de resposta em 2 horas", 0.9, true},
+		"nome de três letras":          {"SUPERSEDE", "Validação da API usa Zod", "A validação da API usa Zod.", "decisão final: a validação da api usa zod", SourceRequest, "Validação da API usa Yup", 0.9, true},
+		"nome curto não dito":          {"SUPERSEDE", "Validação da API usa Zod", "A validação da API usa Zod.", "arruma a validação da api", SourceRequest, "Validação da API usa Yup", 0.9, false},
+		"volta ao que era":             {"SUPERSEDE", "Só administrador pode excluir cliente", "Somente administrador contém a permissão de excluir.", "deu problema: volta a regra, só o administrador pode excluir cliente", SourceRequest, "Administrador e atendente podem excluir cliente", 0.9, true},
+		"desfaça":                      {"CONTRADICTS", "Pedido espera pagamento por 5 dias", "Espera 5 dias.", "desfaça a mudança: o pedido espera o pagamento por 5 dias, como antes", SourceRequest, "Pedido espera pagamento por 2 dias", 0.8, true},
 		"mesmo prazo de outro produto": {"SUPERSEDE", "Devolução de contrabaixo em até 25 dias", "Até 25 dias.", "a devolução de contrabaixo é aceita até 25 dias depois da compra", SourceRequest, "Devolução de violão em até 25 dias", 0.9, false},
 	} {
 		it := Item{Op: c.op, Title: c.title, Body: c.body, Confidence: c.confidence, Evidence: []Evidence{{Source: c.source, Quote: c.said}}}
