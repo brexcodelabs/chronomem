@@ -153,8 +153,11 @@ const wouldReplace = `SELECT o.title, coalesce(o.topic_id = n.similar_topic, fal
 	        OR (o.topic_id = n.similar_topic AND o.scope_key = n.scope_key))`
 
 func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
-	origin := j.origin(item.Evidence)
 	dictated := !j.Unproven && item.Dictated(j.Episode)
+	if !dictated && !j.Unproven {
+		item, dictated = item.Ordered(j.Episode)
+	}
+	origin := j.origin(item.Evidence)
 	if dictated && item.Op == "CONTRADICTS" {
 		item.Op = "SUPERSEDE" // o pedido diz que o valor mudou
 	}

@@ -266,6 +266,47 @@ func TestDictatedWaitsOnSimilarTopic(t *testing.T) {
 	}
 }
 
+// Decisão de 31/12/2026: a pessoa mandou mudar e o número está no código. Entra valendo e pode ser desfeita; sem a ordem, espera.
+func TestOrderedChange(t *testing.T) {
+	f, model, w := setup(t)
+	ctx := t.Context()
+	const active = `SELECT string_agg(title, ' | ') FROM memory_items WHERE status = 'active' AND upper_inf(recorded_during) AND valid_during @> now()`
+	model.answer = says(t, item{"title": "Taxa de serviço de 5%", "body": "Taxa de serviço de 5%.", "evidence": quote("pedido", "a taxa de serviço é de 5%")})
+	f.Turn(t, store.Episode{UserIntent: "a taxa de serviço é de 5%", AssistantFinal: "feito"})
+	w.step(ctx)
+	diff := "--- a/t.ts\n+++ b/t.ts\n@@ -1 +1 @@\n-const TAXA = 0.05\n+const TAXA = 0.07\n"
+	model.answer = says(t, item{"op": "CONTRADICTS", "target_ref": 1, "title": "Taxa de serviço de 7%", "body": "Taxa de serviço de 7%.", "confidence": 0.7, "evidence": quote("diff", "const TAXA = 0.07")})
+	for _, c := range []struct {
+		said, want string
+		pasted     bool
+	}{
+		{"melhora a tela da taxa de serviço", "Taxa de serviço de 5%", false},
+		{"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", true},
+		{"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 7%", false},
+	} {
+		for _, id := range strings.Fields(strings.ReplaceAll(f.Text(t, `SELECT string_agg(id::text, ' ') FROM memory_items WHERE status = 'pending_approval'`), "NULL", "")) {
+			if err := f.Store.Reject(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.Turn(t, store.Episode{UserIntent: c.said, IntentPasted: c.pasted, Diff: diff, AssistantFinal: "feito"})
+		w.step(ctx)
+		if got := f.Text(t, active); got != c.want {
+			t.Errorf("%q, colado %v: vigente = %s", c.said, c.pasted, got)
+		}
+	}
+	items, err := f.Store.ActiveItems(ctx)
+	if err != nil || len(items) != 1 || !items[0].FromCode || !items[0].Recent || items[0].NeedsReview {
+		t.Fatalf("painel = %+v, %v", items, err)
+	}
+	if err := f.Store.Undo(ctx, items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Text(t, active); got != "Taxa de serviço de 5%" {
+		t.Errorf("depois de desfazer = %s", got)
+	}
+}
+
 // Uma regra com data marcada aparece separada, e a de hoje segue como a atual até lá.
 func TestScheduledRule(t *testing.T) {
 	f, model, w := setup(t)

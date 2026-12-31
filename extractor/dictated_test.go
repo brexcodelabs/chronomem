@@ -167,3 +167,39 @@ func TestDictatedDate(t *testing.T) {
 		}
 	}
 }
+
+// O pedido manda mudar a regra e o número só aparece no código. Mudança que o pedido não manda espera a pessoa.
+func TestOrdered(t *testing.T) {
+	diff := func(was, now string) string {
+		return "--- a/src/r.ts\n+++ b/src/r.ts\n@@ -1,2 +1,2 @@\n const X = 1\n-" + was + "\n+" + now + "\n"
+	}
+	for name, c := range map[string]struct {
+		request, old, title, was, now string
+		want                          bool
+	}{
+		"contrato novo":     {"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const TAXA = 0.07", true},
+		"mudou":             {"a multa de cancelamento mudou, aplique a nova", "Multa de cancelamento de 30%", "Multa de cancelamento de 10%", "const MULTA = 0.3", "const MULTA = 0.1", true},
+		"outra unidade":     {"reduza a espera do banco emissor para o limite do contrato", "Chamada ao banco emissor expira em 10 segundos", "Chamada ao banco emissor expira em 4 segundos", "const ESPERA_MS = 10000", "const ESPERA_MS = 4000", true},
+		"título reescrito":  {"mude a regra do lembrete de vencimento como combinamos na reunião", "Lembrete sai 2 dias antes do vencimento", "Lembrete enviado 5 dias antes do vencimento", "const DIAS_ANTES = 2", "const DIAS_ANTES = 5", true},
+		"plural":            {"atualize a regra de pontos do programa de fidelidade", "1 ponto por real gasto", "3 pontos por real gasto", "const PONTOS_POR_REAL = 1", "const PONTOS_POR_REAL = 3", true},
+		"biblioteca":        {"atualiza a biblioteca http dos webhooks", "Webhook reenviado até 4 vezes", "Webhook reenviado até 9 vezes", "const REENVIOS = 4", "const REENVIOS = 9", false},
+		"refatoração":       {"refatora o módulo de saque do entregador", "Saque a partir de R$ 25", "Saque a partir de R$ 40", "const MINIMO = 25", "const MINIMO = 40", false},
+		"ordem sobre outra": {"mude o valor do frete", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const TAXA = 0.07", false},
+		"negada":            {"não mude a taxa de serviço do contrato", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const TAXA = 0.07", false},
+		"pergunta":          {"ajuste a taxa de serviço conforme o contrato novo?", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const TAXA = 0.07", false},
+		"valor inventado":   {"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", "Taxa de serviço de 8%", "const TAXA = 0.05", "const TAXA = 0.07", false},
+		"antigo diferente":  {"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.06", "const TAXA = 0.07", false},
+		"outra constante":   {"ajuste a taxa de serviço conforme o contrato novo", "Taxa de serviço de 5%", "Taxa de serviço de 7%", "const TAXA = 0.05", "const JUROS = 0.07", false},
+	} {
+		ref := 1
+		it := Item{Op: "CONTRADICTS", TargetRef: &ref, Title: c.title, Body: c.title + ".", Confidence: 0.7, Evidence: []Evidence{{SourceDiff, c.now}}}
+		e := Episode{UserRequest: c.request, Diff: diff(c.was, c.now), ActiveFacts: []ActiveFact{{Ref: 1, TopicKey: "a.b", Title: c.old, Body: c.old + "."}}}
+		got, ok := it.Ordered(e)
+		if ok != c.want {
+			t.Errorf("%s: %v", name, ok)
+		}
+		if ok && (len(got.Evidence) != 2 || e.supports(got.Evidence[0]) != nil || e.supports(got.Evidence[1]) != nil) {
+			t.Errorf("%s: provas = %+v", name, got.Evidence)
+		}
+	}
+}

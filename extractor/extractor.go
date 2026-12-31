@@ -75,6 +75,8 @@ type Item struct {
 	Doubtful bool `json:"-"`
 	// Unquoted marca o item sem citação do modelo, com a prova achada pela conferência. Pode ser um fato inventado que coincide num número.
 	Unquoted bool `json:"-"`
+	// Commanded marca a mudança que o pedido manda fazer sem dizer o valor.
+	Commanded bool `json:"-"`
 }
 
 type Extraction struct {

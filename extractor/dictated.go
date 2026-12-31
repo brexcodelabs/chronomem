@@ -279,7 +279,7 @@ func (it Item) SameSubject(oldTitle string) bool {
 	}
 	// "Devolução de violão" e "Devolução de contrabaixo": uma palavra trocada só é a mesma regra se o pedido fala em mudança.
 	// Sem número no título, a palavra trocada é o próprio valor: "grava no Cassandra" e "grava no ClickHouse".
-	if len(numbers) > 0 && kept < total && added > 0 && !changeWords.MatchString(plainText(it.said())) {
+	if len(numbers) > 0 && kept < total && added > 0 && !it.Commanded && !changeWords.MatchString(plainText(it.said())) {
 		return false
 	}
 	// Quando o valor é um nome, ele some do título novo: "usa MongoDB" e "usa PostgreSQL". Se o pedido fala em troca, basta parte do resto.

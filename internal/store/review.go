@@ -105,6 +105,7 @@ type ActiveItem struct {
 	Previous    *string // o valor que volta se a pessoa desfizer
 	Scheduled   bool    // ainda não começou a valer
 	Until       *time.Time
+	FromCode    bool // a pessoa mandou mudar e o número veio do código
 }
 
 // Drift é um trecho de código que não bate mais com a regra. Now é nil quando ele sumiu.
@@ -129,7 +130,7 @@ func (s *Store) ActiveItems(ctx context.Context) ([]ActiveItem, error) {
 		         WHERE v.lineage_id = m.lineage_id AND v.source = 'user_prompt' ORDER BY e.occurred_at DESC, v.quote LIMIT 1),
 		       (SELECT o.title FROM memory_items o JOIN memory_edges e ON e.dst = o.lineage_id AND e.src = m.lineage_id AND e.kind = 'SUPERSEDES'
 		         WHERE o.status = 'active' AND upper_inf(o.recorded_during) AND upper(o.valid_during) = lower(m.valid_during) ORDER BY o.ref LIMIT 1),
-		       lower(m.valid_during) > now(), upper(m.valid_during)
+		       lower(m.valid_during) > now(), upper(m.valid_during), m.origin <> 'user_prompt'
 		  FROM memory_items m JOIN projects p ON p.id = m.project_id JOIN topics t ON t.id = m.topic_id
 		  LEFT JOIN project_modules pm ON pm.id = m.module_id
 		 WHERE m.status = 'active' AND upper_inf(m.recorded_during) AND NOT isempty(m.valid_during)

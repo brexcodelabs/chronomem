@@ -91,6 +91,7 @@
       <h3 id="r{{.ID}}">[{{.Ref}}] {{.Title}}</h3>
       <p>{{.Body}}</p>
       {{with .Said}}<ul class="quotes"><li><blockquote>{{.}}</blockquote><span class="meta">o seu pedido</span></li></ul>{{end}}
+      {{if .FromCode}}<p class="warning">Você mandou mudar sem dizer o número. O valor veio do código.</p>{{end}}
       <form class="actions" method="post" action="/review/items/{{.ID}}/undo">
         <p id="u{{.ID}}">{{with .Previous}}Se desfizer, volta a valer: {{.}}{{else}}Se desfizer, a regra sai da memória.{{end}}</p>
         <button class="danger" aria-describedby="r{{.ID}} u{{.ID}}">Desfazer</button>
