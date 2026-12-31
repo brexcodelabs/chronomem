@@ -77,6 +77,8 @@ type Item struct {
 	Unquoted bool `json:"-"`
 	// Commanded marca a mudança que o pedido manda fazer sem dizer o valor.
 	Commanded bool `json:"-"`
+	// Swapped é o título da regra em que o código trocou um nome por outro, quando o pedido fala em mudança.
+	Swapped string `json:"-"`
 }
 
 type Extraction struct {
@@ -246,6 +248,10 @@ func (it Item) verify(e Episode) (Item, error) {
 		it.TargetRef = nil
 	} else if it.TargetRef == nil || !hasRef(e.ActiveFacts, *it.TargetRef) {
 		it.Op, it.TargetRef, it.Doubtful = "ADD", nil, true
+	}
+	it.Evidence = append(it.Evidence, it.quoteRequest(e)...)
+	if _, ok := it.swappedLine(e); ok {
+		it.Swapped = e.ActiveFacts[it.target(e)].Title
 	}
 	it.Anchors = e.anchors(it.Anchors)
 	return it.checkConfirm(e).ownTopic(e), nil

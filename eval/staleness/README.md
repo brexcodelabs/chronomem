@@ -79,5 +79,14 @@ docker compose run --build --rm run
 docker compose down -v
 ```
 
+Para medir só as frases ditadas de `phrases.json`, sem banco e sem ai-memory (42 frases, cada uma extraída o número de vezes pedido em `-frases`):
+
+```bash
+docker build -t staleness -f eval/staleness/Dockerfile .   # na raiz do repositório
+docker run --rm -v "$STALENESS_KEY:/run/anthropic_key:ro" staleness -frases 5 -key-file /run/anthropic_key -directive /usr/local/share/chronomem/directive.md -out /tmp/out -budget 2
+```
+
+O resultado mostra o texto exato de cada frase que não valeu na hora, que valeu com o valor errado ou que valeu sem ser ordem.
+
 O resultado fica em `out/resultado.json`, com todas as respostas, e o registro em `out/execucao.log`.
 O ensaio com modelo falso é `go test -run Rehearsal .`, com as variáveis descritas em `main_test.go`.

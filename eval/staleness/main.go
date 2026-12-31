@@ -31,6 +31,7 @@ type options struct {
 	directive         string
 	budget            float64
 	diagnose          bool
+	phrases           int
 	suite             string
 	lexical           bool
 }
@@ -49,6 +50,7 @@ func main() {
 	flag.StringVar(&o.out, "out", "/out", "pasta do resultado")
 	flag.Float64Var(&o.budget, "budget", 3, "teto de gasto em dólares")
 	flag.BoolVar(&o.diagnose, "diagnose", false, "só extrai o primeiro turno de cada caso e mostra as recusas")
+	flag.IntVar(&o.phrases, "frases", 0, "só extrai as frases ditadas, este número de vezes cada, e mostra as que não valeram na hora")
 	flag.StringVar(&o.suite, "suite", "dificil", "conjunto de casos: regras ou dificil")
 	flag.BoolVar(&o.lexical, "sem-semantica", false, "aceita o ai-memory sem a busca por significado")
 	flag.Parse()
@@ -131,10 +133,15 @@ func run(ctx context.Context, o options, key string, out io.Writer) (err error) 
 	defer local.Close()
 	base := "http://" + listener.Addr().String()
 
-	if o.diagnose {
+	if o.diagnose || o.phrases > 0 {
 		api := llm.NewClaude("medidor")
 		api.BaseURL = base + "/chronomem/v1"
-		err := diagnose(ctx, api, cases, out)
+		var err error
+		if o.phrases > 0 {
+			err = dictation(ctx, api, o.phrases, out)
+		} else {
+			err = diagnose(ctx, api, cases, out)
+		}
 		spending, total, _ := meter.snapshot()
 		fmt.Fprintf(out, "%d chamadas, US$ %.4f\n", spending["chronomem"].Calls, total)
 		return err

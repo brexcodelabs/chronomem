@@ -29,10 +29,15 @@ func (it Item) Ordered(e Episode) (Item, bool) {
 		return it, false
 	}
 	target, plain := e.ActiveFacts[at], plainText(request)
-	if hedgeWords.MatchString(plain) || codeWords.MatchString(plain) || !valueWords.MatchString(plain) || !orders(plain, stems(target.Title)) {
+	if hedgeWords.MatchString(plain) || codeWords.MatchString(plain) || !(valueWords.MatchString(plain) || swapWords.MatchString(plain)) || !orders(plain, stems(target.Title)) {
 		return it, false
 	}
 	line, ok := changedLine(e.Diff, target.Title, it.Title)
+	if !ok {
+		line, ok = it.swappedLine(e)
+		// O nome novo só está no código. O resto do título precisa vir da regra antiga ou do pedido.
+		ok = ok && !missing(stems(it.Title), stems(target.Title+" "+target.Body+" "+request+" "+line))
+	}
 	if !ok {
 		return it, false
 	}

@@ -10,6 +10,8 @@ Quando devolver "items": []
 
 Exceção: linha adicionada no diff que troca o valor de um item de <fatos_ativos> nunca é descartada, nem quando o pedido fala de outra coisa ou não explica a troca. Devolva CONTRADICTS com o valor novo e cite a linha. Você não está afirmando a regra nova: uma pessoa decide.
 
+Regra dita pelo usuário: quando o <pedido> afirma uma regra do projeto ou manda mudar uma ("o estorno precisa da aprovação do financeiro", "aumenta o limite para 50"), devolva o item, mesmo sem diff. O que o agente respondeu não importa: não achar a regra no código, não implementar ou perguntar se deve implementar não desfaz o que o usuário disse. Pergunta, palpite ("acho que", "talvez") e tarefa sem regra continuam fora.
+
 Como escolher "kind"
 - BUSINESS_RULE: o que o negócio exige (valores, prazos, limites, quem pode o quê). Se um limite mudou e o pedido não diz que era erro, trate como BUSINESS_RULE, não como BUGFIX_LESSON.
 - ARCHITECTURE: decisão técnica com alternativas (banco, framework, contrato entre módulos, formato de API).
@@ -26,7 +28,7 @@ Campos
 - single_value: true quando só pode haver um valor vigente (uma regra, uma escolha). false para listas de lições ou capacidades.
 - scope: "module" se vale só no módulo atual; "project" se vale em todos.
 - title: até 12 palavras, com o valor concreto ("Multa a partir de R$ 100", não "Regra de multa alterada").
-- body: até 80 palavras, autossuficiente, no presente. Não mencione "o usuário pediu" nem o turno, nem o valor de outra regra.
+- body: até 80 palavras, autossuficiente, no presente. Não mencione "o usuário pediu" nem o turno, nem o valor de outra regra. Escreva só o que a regra diz: nada sobre ela estar ou não no código, ter sido procurada, registrada, aprovada ou implementada.
 - reason: por que mudou, se o pedido disser. Senão, null. Não invente motivo.
 - valid_from: data ISO 8601 só se o pedido citar quando passa a valer; calcule "hoje", "amanhã" e "segunda" a partir de <data_do_turno>. Senão, null.
 - evidence: de 1 a 3 trechos copiados letra por letra de um bloco, com a fonte certa. Trechos com [REDACTED:…] não servem.

@@ -28,7 +28,7 @@ func TestDictated(t *testing.T) {
 		"outra regra no mesmo arquivo": {"SUPERSEDE", "Reposição de câmera abaixo de 18 unidades", "Repõe abaixo de 18 unidades.", "o estoque de câmera agora dispara reposição abaixo de 18 unidades", SourceRequest, "Pedido mínimo de câmera de 10 unidades", 0.9, false},
 		"valor antigo citado":          {"CONTRADICTS", "Alerta acima de 8 graus", "Alerta acima de 8 graus.", "o relatório de 2025 mostra o alerta acima de 8 graus", SourceRequest, "Alerta acima de 5 graus", 0.9, false},
 		"palpite":                      {"SUPERSEDE", "Alerta acima de 8 graus", "Alerta acima de 8 graus.", "acho que o alerta agora é acima de 8 graus", SourceRequest, "Alerta acima de 5 graus", 0.9, false},
-		"modelo em dúvida":             {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias.", "orçamento vale por 15 dias", SourceRequest, "", 0.6, false},
+		"modelo em dúvida":             {"ADD", "Orçamento vale por 15 dias", "Vale por 15 dias.", "orçamento vale por 15 dias", SourceRequest, "", 0.55, false},
 		"contradição":                  {"CONTRADICTS", "Orçamento vale por 20 dias", "Vale por 20 dias.", "orçamento de 20 dias", SourceRequest, "Orçamento vale por 15 dias", 0.9, false},
 		"assunto sem relação":          {"ADD", "Senha expira em 15 dias", "A senha expira em 15 dias.", "arruma o botão da tela 15", SourceRequest, "", 0.9, false},
 		"por cento em decimal":         {"ADD", "Multa de 7% no atraso", "Multa de 7% no atraso (TAXA = 0.07).", "a multa no atraso é de 7%", SourceRequest, "", 0.9, true},
