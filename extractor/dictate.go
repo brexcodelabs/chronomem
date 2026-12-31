@@ -72,7 +72,7 @@ func (it Item) titleHeard(e Episode) bool {
 		known = withUnits(e.ActiveFacts[at].Title + " " + e.ActiveFacts[at].Body)
 		maps.Copy(known, stems(e.ActiveFacts[at].Title+" "+e.ActiveFacts[at].Body))
 	}
-	numbersSaid, words := spokenNumbers(said), stems(said)
+	numbersSaid, words := spokenNumbers(said), stems(it.context(e.UserRequest))
 	maps.Copy(words, numbersSaid)
 	for n := range numberSet(it.Title) {
 		if !numbersSaid[n] && !known[n] {

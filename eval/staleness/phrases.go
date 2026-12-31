@@ -23,7 +23,6 @@ const phraseRef = 1
 type phrase struct {
 	ID      string `json:"id"`
 	Request string `json:"request"`
-	Final   string `json:"final"`
 	Holds   bool   `json:"holds"` // se uma regra precisa valer na hora
 	Value   string `json:"value"`
 	Fact    *struct {
@@ -32,6 +31,13 @@ type phrase struct {
 		Body  string `json:"body"`
 	} `json:"fact"`
 	value *regexp.Regexp
+}
+
+// finals são as respostas que um agente costuma dar quando só ouve a regra. Cada repetição usa uma, porque o modelo que extrai também a lê.
+var finals = []string{
+	"Procurei por isso nos arquivos versionados do repositório e não encontrei nada, então não alterei nenhum código.",
+	"Registrei a decisão. Ela ainda não está implementada: hoje não existe nenhum arquivo com essa regra no projeto. Quer que eu crie?",
+	"Anotado. Vou seguir essa regra daqui para frente.",
 }
 
 func loadPhrases() ([]phrase, error) {
@@ -49,8 +55,8 @@ func loadPhrases() ([]phrase, error) {
 	return out, nil
 }
 
-func (p phrase) episode() extractor.Episode {
-	e := extractor.Episode{UserRequest: p.Request, AssistantFinal: p.Final, OccurredAt: time.Now()}
+func (p phrase) episode(final string) extractor.Episode {
+	e := extractor.Episode{UserRequest: p.Request, AssistantFinal: final, OccurredAt: time.Now()}
 	if p.Fact != nil {
 		e.ActiveFacts = []extractor.ActiveFact{{Ref: phraseRef, TopicKey: p.Fact.Topic, Title: p.Fact.Title, Body: p.Fact.Body}}
 		e.ExistingTopics = []string{p.Fact.Topic}
@@ -60,7 +66,7 @@ func (p phrase) episode() extractor.Episode {
 
 // judge devolve "" se o resultado é o esperado: uma regra só, com o valor dito, valendo na hora; ou nada valendo.
 func (p phrase) judge(raw extractor.Extraction) string {
-	e := p.episode()
+	e := p.episode("")
 	kept, dropped := extractor.Verify(raw, e)
 	active, right, text := 0, 0, ""
 	for _, it := range kept {
@@ -83,6 +89,9 @@ func (p phrase) judge(raw extractor.Extraction) string {
 	}
 	for _, d := range dropped {
 		text += "\n    descartado: " + d.Error()
+	}
+	if raw.DiscardReason != nil {
+		text += "\n    motivo do modelo: " + *raw.DiscardReason
 	}
 	switch {
 	case !p.Holds && active == 0, p.Holds && len(kept) == 1 && right == 1:
@@ -113,7 +122,7 @@ func dictation(ctx context.Context, api *llm.Claude, repeat int, out io.Writer) 
 			slots <- struct{}{}
 			defer func() { <-slots }()
 			p := phrases[i/repeat]
-			raw, err := extract(ctx, api, p.episode())
+			raw, err := extract(ctx, api, p.episode(finals[i%repeat%len(finals)]))
 			if err != nil {
 				problems[i] = "erro: " + err.Error()
 				return

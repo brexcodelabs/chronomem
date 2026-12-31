@@ -83,7 +83,7 @@ const summary = `SELECT string_agg(ref || ':' || status || ':' || origin || ':' 
 func TestQuarantine(t *testing.T) {
 	f, model, w := setup(t)
 	model.answer = says(t,
-		item{"confidence": 0.6},
+		item{"confidence": 0.55},
 		item{"kind": "ARCHITECTURE", "topic_key": "banco.motor", "title": "Banco é Postgres", "body": "Usa Postgres.", "evidence": quote("diff", "const banco = 'postgres'")},
 		item{"kind": "FEATURE", "topic_key": "agente.diz", "title": "Tudo aprovado", "body": "O agente disse.", "evidence": quote("resposta_do_agente", "feito, tudo aprovado")},
 		item{"topic_key": "inventada.citacao", "title": "Regra inventada", "evidence": quote("pedido", "isto nunca foi dito")},
@@ -112,11 +112,11 @@ func TestQuarantine(t *testing.T) {
 func TestRuleChange(t *testing.T) {
 	f, model, w := setup(t)
 	ctx := t.Context()
-	model.answer = says(t, item{"title": "Multa acima de R$ 100", "body": "Multa só acima de R$ 100.", "confidence": 0.6})
+	model.answer = says(t, item{"title": "Multa acima de R$ 100", "body": "Multa só acima de R$ 100.", "confidence": 0.55})
 	f.Turn(t, turn)
 	w.step(ctx)
 	approveAll(t, f)
-	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "kind": "FEATURE", "topic_key": "outro.nome", "scope": "module", "confidence": 0.6})
+	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "kind": "FEATURE", "topic_key": "outro.nome", "scope": "module", "confidence": 0.55})
 	f.Turn(t, turn)
 	w.step(ctx)
 	if !strings.Contains(model.requests[1].User, "[1] cobranca.multa | Multa acima de R$ 100") {
@@ -331,7 +331,7 @@ func TestScheduledRule(t *testing.T) {
 			t.Errorf("%s: agendada %v, até %v", it.Title, it.Scheduled, it.Until)
 		}
 	}
-	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "title": "Multa de 3%", "body": "Multa de 3%.", "confidence": 0.6})
+	model.answer = says(t, item{"op": "SUPERSEDE", "target_ref": 1, "title": "Multa de 3%", "body": "Multa de 3%.", "confidence": 0.55})
 	f.Turn(t, turn)
 	w.step(ctx)
 	pending, err := f.Store.Proposals(ctx)
@@ -364,7 +364,7 @@ func TestConfirmContradictAndSimilar(t *testing.T) {
 			t.Fatalf("não extraiu: %s", w.Paused())
 		}
 	}
-	next(turn, item{"confidence": 0.6})
+	next(turn, item{"confidence": 0.55})
 	approveAll(t, f)
 	const counted = `SELECT confirmations || ' ' || needs_review FROM memory_items WHERE ref = 1 AND upper_inf(recorded_during)`
 
@@ -426,7 +426,7 @@ func TestAnchorsFollowTheItem(t *testing.T) {
 	const old, now = "if (valor >= 100) cobrar()", "if (valor >= 100) cobrarMulta(valor)"
 	const anchors = `SELECT string_agg(snippet || ':' || state || ':' || (machine_id IS NOT NULL), ' | ') FROM code_anchors`
 
-	model.answer = says(t, item{"anchors": snippet(old), "confidence": 0.6})
+	model.answer = says(t, item{"anchors": snippet(old), "confidence": 0.55})
 	e := turn
 	e.Diff = diff(old)
 	f.Turn(t, e)

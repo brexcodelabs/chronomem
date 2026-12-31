@@ -10,6 +10,8 @@ Quando devolver "items": []
 
 Exceção: linha adicionada no diff que troca o valor de um item de <fatos_ativos> nunca é descartada, nem quando o pedido fala de outra coisa ou não explica a troca. Devolva CONTRADICTS com o valor novo e cite a linha. Você não está afirmando a regra nova: uma pessoa decide.
 
+Regra dita pelo usuário: quando o <pedido> afirma uma regra do projeto ou manda mudar uma ("o estorno precisa da aprovação do financeiro", "aumenta o limite para 50"), devolva o item, mesmo sem diff. O que o agente respondeu não importa: não achar a regra no código, não implementar ou perguntar se deve implementar não desfaz o que o usuário disse. Pergunta, palpite ("acho que", "talvez") e tarefa sem regra continuam fora.
+
 Como escolher "kind"
 - BUSINESS_RULE: o que o negócio exige (valores, prazos, limites, quem pode o quê). Se um limite mudou e o pedido não diz que era erro, trate como BUSINESS_RULE, não como BUGFIX_LESSON.
 - ARCHITECTURE: decisão técnica com alternativas (banco, framework, contrato entre módulos, formato de API).

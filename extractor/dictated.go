@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	dictatedConfidence = 0.7 // abaixo disso o próprio modelo desconfia; acima, quem decide é a conferência com o pedido
+	dictatedConfidence = 0.6 // abaixo disso o próprio modelo desconfia; acima, quem decide é a conferência com o pedido
 	wordStem           = 5   // "permite" e "permitir" contam como a mesma palavra
 	minWord            = 4
 )
@@ -61,8 +61,8 @@ func (it Item) Dictated(e Episode) bool {
 		return false
 	}
 	saidNumbers, targetNumbers := spokenNumbers(said), map[string]bool{}
-	saidWords, targetWords, titleWords := stems(said), map[string]bool{}, stems(it.Title)
-	maps.Copy(saidWords, saidNumbers) // "uma vez por hora" diz o 1 do título
+	saidWords, targetWords, titleWords := stems(context), map[string]bool{}, stems(it.Title) // o modelo pode citar só o valor e deixar o assunto fora
+	maps.Copy(saidWords, saidNumbers)                                                        // "uma vez por hora" diz o 1 do título
 	nearNumbers := map[string]bool{}
 	if target != nil {
 		targetNumbers, targetWords = withUnits(target.Title+" "+target.Body), stems(target.Title+" "+target.Body)

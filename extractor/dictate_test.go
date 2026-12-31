@@ -60,3 +60,12 @@ func TestOrderDoesNotDependOnTheComment(t *testing.T) {
 		t.Errorf("%v %q", ok, got.Body)
 	}
 }
+
+func TestQuoteWithoutTheSubject(t *testing.T) {
+	const said = "antecedência do check-in: voo nacional 1 hora, voo internacional 3 horas, voo fretado 2 horas"
+	it := Item{Op: "ADD", Title: "Antecedência de check-in por tipo de voo", Confidence: 0.6, Evidence: []Evidence{{SourceRequest, "voo nacional 1 hora, voo internacional 3 horas, voo fretado 2 horas"}},
+		Body: "O check-in abre com antecedência de 1 hora para voo nacional, 3 horas para voo internacional e 2 horas para voo fretado."}
+	if _, ok := it.Dictate(Episode{UserRequest: said}); !ok {
+		t.Error("a citação deixou o assunto fora, mas a frase do pedido o traz")
+	}
+}
