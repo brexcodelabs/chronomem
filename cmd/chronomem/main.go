@@ -12,10 +12,12 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // a imagem não traz fusos horários, e o painel mostra datas locais
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/brexcodelabs/chronomem/db"
+	"github.com/brexcodelabs/chronomem/extractor"
 	"github.com/brexcodelabs/chronomem/internal/config"
 	"github.com/brexcodelabs/chronomem/internal/doctor"
 	"github.com/brexcodelabs/chronomem/internal/llm"
@@ -29,6 +31,8 @@ Servidor
   serve          sobe o servidor MCP
   healthcheck    confere se o servidor local responde
   token          create, list ou revoke
+  review-key     cria a senha e o código do painel de revisão
+  purge          apaga o texto de um episódio e o que só ele sustentava
   doctor         confere banco, endpoints ZDR e extração
 
 Máquina com os agentes
@@ -60,6 +64,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, in io.R
 		return runServe(ctx, rest, getenv, out)
 	case "token":
 		return runToken(ctx, rest, getenv, out)
+	case "review-key":
+		return runReviewKey(rest, in, out, os.Stderr)
+	case "purge":
+		return runPurge(ctx, rest, getenv, in, out)
 	case "login":
 		return runLogin(ctx, rest, getenv, in, out)
 	case "link":
@@ -164,7 +172,7 @@ func runDoctor(ctx context.Context, getenv func(string) string, out io.Writer) e
 	case err != nil:
 		results = append(results, doctor.Result{Name: "modelos", Status: doctor.Failed, Detail: err.Error()})
 	default:
-		results = append(results, doctor.Models(ctx, llm.New(key), doctor.ExtractionModels)...)
+		results = append(results, doctor.Models(ctx, llm.New(key), extractor.Models)...)
 	}
 
 	key, err = config.Secret(getenv, "CHRONOMEM_ANTHROPIC_KEY_FILE")

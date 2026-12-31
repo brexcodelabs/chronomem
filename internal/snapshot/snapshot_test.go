@@ -172,10 +172,10 @@ func TestManifestAndCollect(t *testing.T) {
 	if err := s.Collect([]*Manifest{loaded}, time.Now().Add(48*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if text, ok := s.get(keep.Files["a.txt"]); !ok || text != "fica\n" {
+	if text, ok := s.Text(keep.Files["a.txt"]); !ok || text != "fica\n" {
 		t.Error("conteúdo em uso foi apagado")
 	}
-	if _, ok := s.get(drop.Files["a.txt"]); ok {
+	if _, ok := s.Text(drop.Files["a.txt"]); ok {
 		t.Error("conteúdo sem uso ficou")
 	}
 }

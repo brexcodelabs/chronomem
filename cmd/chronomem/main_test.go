@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/brexcodelabs/chronomem/internal/project"
+	"github.com/brexcodelabs/chronomem/internal/review"
 )
 
 const (
@@ -146,5 +147,31 @@ func TestClientDoesNotImportServer(t *testing.T) {
 		if strings.Contains(string(out), forbidden) {
 			t.Errorf("internal/client depende de %s", forbidden)
 		}
+	}
+}
+
+// O que roda na máquina dos agentes não pode depender do banco nem do extrator.
+func TestClientPackagesStayIndependent(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", "../../internal/hook", "../../internal/snapshot", "../../internal/project").CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, name := range []string{"internal/store", "internal/worker", "internal/review", "internal/llm"} {
+		if strings.Contains(string(out), "chronomem/"+name+"\n") {
+			t.Errorf("o cliente depende de %s", name)
+		}
+	}
+}
+
+func TestReviewKeyCommand(t *testing.T) {
+	var out, help strings.Builder
+	if err := runReviewKey(nil, strings.NewReader("curta\n"), &out, &help); err == nil || out.Len() > 0 {
+		t.Errorf("senha curta: %v, %q", err, out.String())
+	}
+	if err := runReviewKey(nil, strings.NewReader("uma senha bem longa\n"), &out, &help); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := review.ParseKey(out.String()); err != nil || !strings.Contains(help.String(), "otpauth://totp/") || strings.Contains(out.String(), "otpauth") {
+		t.Errorf("%v\n%s", err, help.String())
 	}
 }

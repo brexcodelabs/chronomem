@@ -348,3 +348,14 @@ func TestBigDiffIsCutAtLines(t *testing.T) {
 		t.Errorf("diff com %d bytes, %+v", len(e.Diff), e.DiffStat)
 	}
 }
+
+func TestRenderMarksTheRuleItself(t *testing.T) {
+	var index client.Index
+	if err := json.Unmarshal([]byte(`{"rules":[{"ref":1,"text":"Multa de 2%","pending_change":true,"needs_review":true},{"ref":2,"text":"Frete de 9","needs_review":true},{"ref":3,"text":"Prazo de 5"}]}`), &index); err != nil {
+		t.Fatal(err)
+	}
+	text := renderIndex(client.Place{}, index, time.Time{})
+	if !strings.Contains(text, "[1] EM REVISÃO: Multa de 2%\n[2] CONFIRA NO CÓDIGO: Frete de 9\n[3] Prazo de 5\n") {
+		t.Error(text)
+	}
+}

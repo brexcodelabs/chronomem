@@ -34,7 +34,8 @@ var (
 )
 
 type Store struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	queued chan struct{}
 
 	mu    sync.Mutex
 	index map[indexKey]cachedIndex
@@ -52,12 +53,22 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("abrir conexões: %w", err)
 	}
-	s := &Store{pool: pool, index: map[indexKey]cachedIndex{}}
+	s := &Store{pool: pool, queued: make(chan struct{}, 1), index: map[indexKey]cachedIndex{}}
 	if err := s.Ping(ctx); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("conectar ao banco: %w", err)
 	}
 	return s, nil
+}
+
+// Queued avisa que chegou episódio novo para extrair.
+func (s *Store) Queued() <-chan struct{} { return s.queued }
+
+func (s *Store) notifyQueued() {
+	select {
+	case s.queued <- struct{}{}:
+	default: // já há um aviso esperando
+	}
 }
 
 func (s *Store) Close() { s.pool.Close() }

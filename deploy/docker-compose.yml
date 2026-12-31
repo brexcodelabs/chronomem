@@ -83,11 +83,18 @@ services:
       CHRONOMEM_PUBLIC_URL: ${CHRONOMEM_PUBLIC_URL:?defina a URL pública}
       CHRONOMEM_DB_HOST: db
       CHRONOMEM_DB_NAME: chronomem
-      # Papel sem DDL e sem escrita na memória, criado pelo migrate.
+      # Papel sem DDL, criado pelo migrate. Só muda a memória pelas funções que aplicam a quarentena.
       CHRONOMEM_DB_USER: chronomem_app
       CHRONOMEM_DB_PASSWORD_FILE: /run/secrets/db_app_password
+      CHRONOMEM_REVIEW_KEY_FILE: /run/secrets/review_key
+      # Descomente aqui e em secrets só depois de `chronomem doctor` comprovar o zdr. Sem a chave, a fila espera.
+      # CHRONOMEM_OPENROUTER_KEY_FILE: /run/secrets/openrouter_key
+      TZ: ${TZ:-America/Sao_Paulo}
       GOMEMLIMIT: 400MiB
-    secrets: [db_app_password]
+    secrets:
+      - db_app_password
+      - review_key
+      # - openrouter_key
     depends_on:
       db: { condition: service_healthy }
     networks: [internal, egress]
@@ -129,4 +136,6 @@ volumes:
 secrets:
   db_password: { file: ./secrets/db_password }
   db_app_password: { file: ./secrets/db_app_password }
+  review_key: { file: ./secrets/review_key }
+  # openrouter_key: { file: ./secrets/openrouter_key }
   tunnel_token: { file: ./secrets/tunnel_token }

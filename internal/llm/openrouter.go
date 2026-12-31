@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 )
 
@@ -48,6 +49,20 @@ func (c *Client) ZDREndpoints(ctx context.Context) ([]Endpoint, error) {
 	}
 	return out.Data, nil
 }
+
+// StrictProviders diz quem atende o modelo sem reter dados e com schema estrito.
+func StrictProviders(endpoints []Endpoint, model string) []string {
+	var providers []string
+	for _, e := range endpoints {
+		if e.ModelID == model && slices.Contains(e.SupportedParameters, "structured_outputs") && !slices.Contains(providers, e.ProviderName) {
+			providers = append(providers, e.ProviderName)
+		}
+	}
+	return providers
+}
+
+// ErrUnusable indica que o modelo respondeu, e cobrou, mas a resposta não serve.
+var ErrUnusable = errors.New("resposta inutilizável")
 
 type Request struct {
 	Models     []string
@@ -121,7 +136,7 @@ type chatResponse struct {
 	} `json:"usage"`
 }
 
-// CompleteJSON pede uma resposta presa ao schema.
+// CompleteJSON pede uma resposta presa ao schema. Com ErrUnusable, a Completion ainda traz o custo.
 func (c *Client) CompleteJSON(ctx context.Context, r Request) (Completion, error) {
 	if len(r.Models) == 0 || len(r.Schema) == 0 || r.MaxTokens <= 0 {
 		return Completion{}, errors.New("requisição sem modelo, schema ou limite de tokens")
@@ -139,13 +154,15 @@ func (c *Client) CompleteJSON(ctx context.Context, r Request) (Completion, error
 	if err := c.transport().do(ctx, http.MethodPost, "/chat/completions", body, &out); err != nil {
 		return Completion{}, err
 	}
+	done := Completion{Model: out.Model, Provider: out.Provider,
+		InputTokens: out.Usage.PromptTokens, OutputTokens: out.Usage.CompletionTokens, CostUSD: out.Usage.Cost}
 	if len(out.Choices) == 0 {
-		return Completion{}, errors.New("resposta sem choices")
+		return done, fmt.Errorf("%w: sem choices", ErrUnusable)
 	}
 	first := out.Choices[0]
 	if first.FinishReason != "stop" {
-		return Completion{}, fmt.Errorf("resposta interrompida: finish_reason %q", first.FinishReason)
+		return done, fmt.Errorf("%w: finish_reason %q", ErrUnusable, first.FinishReason)
 	}
-	return Completion{Content: first.Message.Content, Model: out.Model, Provider: out.Provider,
-		InputTokens: out.Usage.PromptTokens, OutputTokens: out.Usage.CompletionTokens, CostUSD: out.Usage.Cost}, nil
+	done.Content = first.Message.Content
+	return done, nil
 }

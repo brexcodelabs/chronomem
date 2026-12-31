@@ -8,8 +8,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// O servidor lê tudo e só grava identidade, sessão e episódio. Memória e aprovação ficam fora do alcance dele até o M3.
-var writable = []string{"machines", "api_tokens", "projects", "project_modules", "module_paths", "agent_sessions", "episodes"}
+// O servidor lê tudo e só grava direto identidade, sessão, episódio e custo.
+var writable = []string{"machines", "api_tokens", "projects", "project_modules", "module_paths", "agent_sessions", "episodes", "llm_calls"}
+
+// A memória só muda por estas funções, que aplicam a quarentena com as permissões do dono.
+var callable = []string{"propose_item", "confirm_item", "add_evidence", "approve_item", "close_pending", "expire_pending", "retract_item",
+	"add_anchor", "report_anchor", "reanchor_item", "accept_dictated", "undo_dictated"}
 
 // EnsureAppRole cria ou atualiza o papel do servidor, sem DDL, e reaplica as permissões. Pode rodar quantas vezes for preciso,
 // inclusive depois de restaurar uma cópia: papéis não fazem parte do dump.
@@ -43,6 +47,7 @@ func EnsureAppRole(ctx context.Context, conn *pgx.Conn, role, password string) e
 			"GRANT USAGE ON SCHEMA public TO " + name,
 			"GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + name,
 			"GRANT INSERT, UPDATE ON " + strings.Join(writable, ", ") + " TO " + name,
+			"GRANT EXECUTE ON FUNCTION " + strings.Join(callable, ", ") + " TO " + name,
 		} {
 			if _, err := tx.Exec(ctx, sql); err != nil {
 				return fmt.Errorf("permissões do papel %s: %w", role, err)

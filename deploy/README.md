@@ -11,16 +11,20 @@ printf 'CHRONOMEM_VERSION=%s\nCHRONOMEM_PUBLIC_URL=https://mem.exemplo.com\n' "$
 install -d -m 700 secrets
 for s in db_password db_app_password; do openssl rand -hex 24 | tr -d '\n' > secrets/$s; done
 nano secrets/tunnel_token            # token do túnel, do painel da Cloudflare
-chown -R 65532:65532 secrets && chmod 400 secrets/*
 
 docker compose build app
+read -rs SENHA && printf '%s\n' "$SENHA" | docker run -i --rm "chronomem:$(git rev-parse --short HEAD)" review-key > secrets/review_key; unset SENHA
+chown -R 65532:65532 secrets && chmod 400 secrets/*
+
 docker compose run --rm migrate
 docker compose up -d
 ```
 
+O `review-key` mostra um endereço `otpauth://`. Cadastre o `secret` dele no aplicativo de códigos do celular.
+
 No painel da Cloudflare, aponte o hostname do túnel para `http://app:8080`.
 
-A pasta `secrets/` não entra na cópia de segurança. Guarde os três valores no seu gerenciador de senhas.
+A pasta `secrets/` não entra na cópia de segurança. Guarde os valores no seu gerenciador de senhas.
 
 ### Com Dokploy
 
@@ -73,14 +77,49 @@ chronomem spool status    # na fila, enviados, recusados e o último erro
 chronomem spool replay    # reenvia agora; repetir não duplica
 ```
 
-## 3. Atualizar
+## 3. Extrair e aprovar
+
+Sem a chave do OpenRouter, o servidor captura os turnos e a fila espera. Para ligar a extração:
+
+1. Rode `chronomem doctor` com a chave e confirme `zdr` e extração nos dois modelos.
+2. Grave a chave em `secrets/openrouter_key` e descomente as três linhas `openrouter_key` do `docker-compose.yml`.
+3. `docker compose up -d`
+
+O servidor confere de novo o `zdr` antes de enviar e a cada 6 horas. Sem essa garantia, ou acima de US$ 0,50 em 24 horas, ele para e avisa no painel.
+
+As propostas ficam em `https://mem.exemplo.com/review`, com senha e código do celular. A sessão dura 15 minutos.
+
+| Proposta | O que acontece |
+|---|---|
+| Regra ou mudança que você digitou no pedido, com o valor escrito nele | Vale na hora; o painel mostra por 7 dias com o botão Desfazer |
+| Regra de negócio deduzida do código ou da resposta do agente | Sempre espera você |
+| Mudança em algo já gravado que o pedido não explica, ou que veio de texto colado | Sempre espera você |
+| Afirmação do agente, sem prova no pedido ou no código | Sempre espera você |
+| Fato técnico novo, com prova no código ou no pedido | Entra como "não revisado"; dá para retirar |
+
+Proposta sem decisão expira em 14 dias.
+
+### Quando o código muda
+
+Cada regra guarda até 3 trechos do código que a cumpre. No início da sessão, a máquina confere só os arquivos que mudaram:
+
+| O que aconteceu | Resultado |
+|---|---|
+| Formatação, comentário em linha própria, arquivo ou pasta com outro nome | Nada a fazer; o caminho é atualizado sozinho |
+| O trecho mudou ou sumiu | O agente recebe um aviso de `DRIFT`, e o painel mostra antes e agora |
+
+No painel, **Ainda vale** passa a vigiar o código atual. Se o trecho sumiu, a regra continua, sem vigia. Mensagem de erro ou nome de variável alterado dentro do trecho também avisa.
+
+Uma pasta de projeto sem Git que mudou de nome continua no mesmo projeto se 90% dos arquivos estiverem iguais. Senão, rode `chronomem link --project nome`.
+
+## 4. Atualizar
 
 ```bash
 git pull && sed -i "s/^CHRONOMEM_VERSION=.*/CHRONOMEM_VERSION=$(git rev-parse --short HEAD)/" .env
 docker compose build app && docker compose run --rm migrate && docker compose up -d
 ```
 
-## 4. Cópia de segurança
+## 5. Cópia de segurança
 
 Instale o `restic` e crie `/etc/chronomem/backup.env`, modo 0600, com `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE` e as credenciais do bucket. O bucket precisa ficar fora da VPS.
 
@@ -94,7 +133,19 @@ systemctl start chronomem-backup && ./backup/restore-test.sh
 
 Rode `restore-test.sh` uma vez por mês. Ele restaura em um Postgres descartável e não toca no banco real.
 
-## 5. Restaurar de verdade
+## 6. Apagar um segredo que passou
+
+O filtro não pega tudo. Digite o texto que vazou, ache o episódio e apague:
+
+```bash
+read -rs TEXTO && printf '%s\n' "$TEXTO" | docker compose run --rm -T migrate purge --find; unset TEXTO
+docker compose run --rm migrate purge ID              # mostra o que sairia
+docker compose run --rm migrate purge --confirm ID
+```
+
+Sai o texto do episódio e todo item que só ele sustentava, mesmo aprovado. O comando também diz quais cópias de segurança apagar. **Troque a credencial de qualquer forma.**
+
+## 7. Restaurar de verdade
 
 **Apaga o banco atual.** O papel do servidor não vem na cópia; o `migrate` o recria.
 

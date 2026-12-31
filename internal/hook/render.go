@@ -19,6 +19,17 @@ func plain(text string) string {
 	return strings.NewReplacer("<", "‹", ">", "›").Replace(strings.Join(strings.Fields(text), " "))
 }
 
+// mark põe o aviso na própria linha da regra: a lista de alertas tem limite de tamanho, a linha não.
+func mark(pending, doubt bool) string {
+	switch {
+	case pending:
+		return " EM REVISÃO:"
+	case doubt:
+		return " CONFIRA NO CÓDIGO:"
+	}
+	return ""
+}
+
 // renderIndex escreve o bloco do início da sessão. staleSince preenchido avisa que a cópia veio do disco.
 func renderIndex(p client.Place, index client.Index, staleSince time.Time) string {
 	var b strings.Builder
@@ -38,7 +49,7 @@ func renderIndex(p client.Place, index client.Index, staleSince time.Time) strin
 	}
 	section("REGRAS APROVADAS", func() {
 		for _, r := range index.Rules {
-			fmt.Fprintf(&b, "[%d] %s\n", r.Ref, plain(r.Text))
+			fmt.Fprintf(&b, "[%d]%s %s\n", r.Ref, mark(r.PendingChange, r.NeedsReview), plain(r.Text))
 		}
 	})
 	alerts := func(kind, message string) func() {
@@ -62,7 +73,7 @@ func renderIndex(p client.Place, index client.Index, staleSince time.Time) strin
 			if i.Trust == "approved" {
 				label += " aprovado"
 			}
-			fmt.Fprintf(&b, "%d %s %s ~%d\n", i.Ref, label, plain(i.Title), i.TokenCost)
+			fmt.Fprintf(&b, "%d %s%s %s ~%d\n", i.Ref, label, mark(i.PendingChange, i.NeedsReview), plain(i.Title), i.TokenCost)
 		}
 	})
 	if index.Omitted > 0 {

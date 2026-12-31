@@ -4,3 +4,4 @@ deploy/secrets
 .env*
 clients
 docs
+eval

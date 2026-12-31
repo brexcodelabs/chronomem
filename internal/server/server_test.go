@@ -71,7 +71,7 @@ func start(t testing.TB) fixture {
 	}
 	t.Cleanup(st.Close)
 	logs := &lockedBuffer{}
-	h, err := server.New(st, slog.New(slog.NewJSONHandler(logs, nil)), "https://mem.exemplo.com", "teste")
+	h, err := server.New(st, slog.New(slog.NewJSONHandler(logs, nil)), "https://mem.exemplo.com", "teste", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,6 +151,9 @@ func (f fixture) connect(t testing.TB, token string) *mcp.ClientSession {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = sess.Close() })
+	if caps := sess.InitializeResult().Capabilities; caps.Tools == nil || caps.Tools.ListChanged {
+		t.Error("o servidor não pode prometer aviso de mudança na lista de tools")
+	}
 	return sess
 }
 
@@ -348,6 +351,59 @@ func TestConcurrentSessionsCreateOneProject(t *testing.T) {
 	wg.Wait()
 	if n := f.scalar(t, `SELECT count(*)::text FROM projects`); n != "1" {
 		t.Errorf("%s projetos criados", n)
+	}
+}
+
+// Com memória grande, o aviso de mudança pendente sumia do índice e a busca nunca o mostrava.
+func TestPendingChangeIsVisibleInLargeMemory(t *testing.T) {
+	f := start(t)
+	token := f.token(t, "maquina-a", "claude_code")
+	project := f.session(t, token, "s1", "/work/loja", nil)["project_id"].(string)
+	for i := range 80 {
+		f.rule(t, project, fmt.Sprintf("estoque.produto-%02d", i), fmt.Sprintf("Produto %02d repõe abaixo de 40 unidades", i), "Reposição abaixo de 40 unidades.", "2026-01-10")
+	}
+	f.rule(t, project, "frete.prazo-expresso", "Frete expresso custa 24 reais", "O frete expresso custa 24 reais.", "2026-01-10")
+	f.rule(t, project, "viagem.bagagem", "Bagagem de até 23 kg", "A bagagem vai até 23 kg.", "2026-01-10")
+	f.exec(t, `UPDATE memory_items SET needs_review = true WHERE title LIKE 'Produto %'`)
+	f.exec(t, `INSERT INTO code_anchors (lineage_id, module_id, rel_path, snippet, state)
+		SELECT m.lineage_id, p.id, 'a.ts', 'x = 40', 'changed' FROM memory_items m JOIN project_modules p ON p.project_id = m.project_id WHERE m.title LIKE 'Produto %'`)
+	propose := `SELECT propose_item($1, $2, NULL, 'BUSINESS_RULE', $3, $3, NULL, 'user_prompt', 0.9, '2026-06-01')`
+	f.exec(t, propose, project, "viagem.bagagem", "Bagagem de até 28 kg")
+	f.exec(t, `SELECT propose_item($1, 'frete.outro-nome', NULL, 'BUSINESS_RULE', 'Frete expresso custa 21 reais', 'O frete expresso custa 21 reais.', NULL, 'user_prompt', 0.9, '2026-06-01', true,
+		(SELECT ref FROM memory_items WHERE title LIKE 'Frete expresso custa 24%'))`, project)
+	f.exec(t, propose, project, "estoque.produto-077", "Produto 077 repõe abaixo de 12 unidades") // assunto só parecido
+
+	mc := f.connect(t, token)
+	index, problem := call(t, mc, "mem_index", map[string]any{"cwd": "/work/loja"})
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	alerts := fmt.Sprint(index["alerts"])
+	if !strings.Contains(alerts, "viagem.bagagem") || !strings.Contains(alerts, "frete.prazo-expresso") {
+		t.Errorf("mudança pendente fora dos alertas: %s", alerts)
+	}
+	for query, stale := range map[string]string{"bagagem": "23 kg", "frete expresso": "24 reais"} {
+		found, problem := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": query})
+		items, _ := found["items"].([]any)
+		if problem != "" || len(items) == 0 {
+			t.Fatalf("busca %q = %v %s", query, found, problem)
+		}
+		first := items[0].(map[string]any)
+		if !strings.Contains(first["title"].(string), stale) || first["pending_change"] != true {
+			t.Errorf("busca %q sem aviso: %v", query, first)
+		}
+		got, _ := call(t, mc, "mem_get", map[string]any{"ctx": index["ctx"], "refs": []any{first["ref"]}})
+		if !strings.Contains(fmt.Sprint(got), "pending_change:true") {
+			t.Errorf("item sem aviso: %v", got)
+		}
+		line, _ := call(t, mc, "mem_timeline", map[string]any{"ctx": index["ctx"], "ref": first["ref"]})
+		if line["pending_change"] != true {
+			t.Errorf("linha do tempo sem aviso: %v", line)
+		}
+	}
+	other, _ := call(t, mc, "mem_search", map[string]any{"ctx": index["ctx"], "query": "produto 07 repõe"})
+	if strings.Contains(fmt.Sprint(other), "pending_change:true") {
+		t.Errorf("aviso em regra sem mudança: %v", other)
 	}
 }
 
@@ -566,5 +622,62 @@ func TestEpisodes(t *testing.T) {
 		if status, out := f.request(t, http.MethodPost, "/v1/episodes", token, "", body(c.change)); status != c.want {
 			t.Errorf("%s: %d %v", name, status, out)
 		}
+	}
+}
+
+func TestAnchors(t *testing.T) {
+	f := start(t)
+	token := f.token(t, "maquina-a", "codex")
+	boot := f.session(t, token, "s1", "/work/loja", nil)
+	other := f.session(t, token, "s2", "/work/outro", nil)
+	f.rule(t, boot["project_id"].(string), "cobranca.multa", "Multa", "Multa de 2%.", "2026-01-01")
+	id := f.scalar(t, `INSERT INTO code_anchors (lineage_id, module_id, rel_path, snippet)
+		SELECT lineage_id, $1::uuid, 'src/multa.ts', 'taxa = 2' FROM memory_items RETURNING id::text`, boot["module_id"])
+
+	fresh := f.session(t, token, "s1", "/work/loja", nil)
+	list, _ := fresh["anchors"].([]any)
+	if len(list) != 1 || list[0].(map[string]any)["path"] != "src/multa.ts" || list[0].(map[string]any)["mine"] != false {
+		t.Fatalf("âncoras = %v", fresh["anchors"])
+	}
+	known := map[string]any{"epoch": fresh["epoch"], "project_id": fresh["project_id"], "module_id": fresh["module_id"]}
+	if same := f.session(t, token, "s1", "/work/loja", known); same["anchors"] != nil {
+		t.Error("índice igual não precisa mandar as âncoras de novo")
+	}
+	send := func(ctx any, change map[string]any) int {
+		t.Helper()
+		one := map[string]any{"id": id, "state": "changed", "path": "src/multa.ts", "snippet": "taxa = 5 AKIA" + strings.Repeat("Q7", 8)}
+		for k, v := range change {
+			one[k] = v
+		}
+		status, _ := f.request(t, http.MethodPost, "/v1/anchors", token, "", map[string]any{"ctx": ctx, "anchors": []any{one}})
+		return status
+	}
+	state := func() string {
+		return f.scalar(t, `SELECT state || ' ' || rel_path || ' ' || coalesce(candidate, '-') FROM code_anchors`)
+	}
+	for name, change := range map[string]map[string]any{
+		"estado inventado": {"state": "aprovada"}, "id inventado": {"id": "x"}, "caminho absoluto": {"path": "/etc/passwd"},
+		"sobe de pasta": {"path": "../outro/a.ts"}, "caminho vazio": {"path": ""}, "sem trecho": {"snippet": ""}, "byte zero": {"path": "a\x00b"},
+		"trecho enorme": {"snippet": strings.Repeat("a b ", 1000)},
+	} {
+		if status := send(boot["ctx"], change); status != http.StatusUnprocessableEntity {
+			t.Errorf("%s = %d", name, status)
+		}
+	}
+	if status := send("cx_aaaaaaaaaaaaaaaa", nil); status != http.StatusNotFound {
+		t.Errorf("ctx inventado = %d", status)
+	}
+	if status := send(other["ctx"], nil); status != http.StatusNoContent || state() != "ok src/multa.ts -" {
+		t.Errorf("outro projeto mudou a âncora: %d %s", status, state())
+	}
+	if status := send(boot["ctx"], nil); status != http.StatusNoContent || state() != "changed src/multa.ts taxa = 5 [REDACTED:aws_key_id]" {
+		t.Errorf("mudança = %d %s", status, state())
+	}
+	index, _ := json.Marshal(f.session(t, token, "s1", "/work/loja", known)["index"])
+	if !strings.Contains(string(index), `"type":"drift"`) {
+		t.Errorf("índice sem alerta: %s", index)
+	}
+	if status := send(boot["ctx"], map[string]any{"state": "moved", "path": "app/multa.ts"}); status != http.StatusNoContent || state() != "moved app/multa.ts -" {
+		t.Errorf("mudou de lugar = %d %s", status, state())
 	}
 }

@@ -9,9 +9,20 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/brexcodelabs/chronomem/internal/anchor"
+	"github.com/brexcodelabs/chronomem/internal/llm"
 )
+
+// Models na ordem de preferência. O claude-haiku-5.5 é reserva: em 30/12/2026, seu único endpoint ZDR com schema
+// estrito era o Google Vertex, que pode reter prompts sinalizados.
+var Models = []string{"openai/gpt-6-luna", "anthropic/claude-haiku-5.5"}
+
+// O raciocínio do modelo também conta neste limite; 1.500 cortaria a resposta no meio.
+const maxTokens = 4000
 
 //go:embed system.md
 var SystemPrompt string
@@ -58,6 +69,8 @@ type Item struct {
 	Confidence  float64    `json:"confidence"`
 	Evidence    []Evidence `json:"evidence"`
 	Anchors     []Anchor   `json:"anchors"`
+	// Doubtful marca o item que perdeu o alvo na conferência e por isso exige revisão.
+	Doubtful bool `json:"-"`
 }
 
 type Extraction struct {
@@ -83,8 +96,8 @@ func UserMessage(e Episode) string {
 	return b.String()
 }
 
-// Parse recusa campo desconhecido, texto depois do JSON e item sem citação literal.
-func Parse(raw string, e Episode) (Extraction, error) {
+// Decode lê a resposta. Campo desconhecido, texto depois do JSON ou valor fora do schema invalida tudo.
+func Decode(raw string) (Extraction, error) {
 	var out Extraction
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -98,23 +111,16 @@ func Parse(raw string, e Episode) (Extraction, error) {
 		return Extraction{}, errors.New("resposta sem a lista items")
 	}
 	for i, item := range out.Items {
-		if err := item.check(e); err != nil {
+		if err := item.checkShape(); err != nil {
 			return Extraction{}, fmt.Errorf("item %d: %w", i, err)
 		}
 	}
 	return out, nil
 }
 
-func (it Item) check(e Episode) error {
+func (it Item) checkShape() error {
 	switch it.Op {
-	case "ADD":
-		if it.TargetRef != nil {
-			return errors.New("ADD não aceita target_ref")
-		}
-	case "CONFIRM", "SUPERSEDE", "CONTRADICTS":
-		if it.TargetRef == nil || !hasRef(e.ActiveFacts, *it.TargetRef) {
-			return fmt.Errorf("%s exige um target_ref entre os fatos enviados", it.Op)
-		}
+	case "ADD", "CONFIRM", "SUPERSEDE", "CONTRADICTS":
 	default:
 		return fmt.Errorf("op inválida: %q", it.Op)
 	}
@@ -126,25 +132,217 @@ func (it Item) check(e Episode) error {
 	if it.Scope != "module" && it.Scope != "project" {
 		return fmt.Errorf("scope inválido: %q", it.Scope)
 	}
-	if it.TopicKey == "" || it.Title == "" || it.Body == "" {
-		return errors.New("topic_key, title e body são obrigatórios")
-	}
-	if len(it.Evidence) == 0 {
-		return errors.New("item sem evidência")
-	}
-	sources := map[string]string{"pedido": e.UserRequest, "diff": e.Diff, "resposta_do_agente": e.AssistantFinal}
 	for _, ev := range it.Evidence {
-		text, known := sources[ev.Source]
-		if !known {
+		if ev.Source != SourceRequest && ev.Source != SourceDiff && ev.Source != SourceAnswer {
 			return fmt.Errorf("fonte inválida: %q", ev.Source)
-		}
-		quote := collapse(ev.Quote)
-		if quote == "" || !strings.Contains(collapse(text), quote) {
-			return fmt.Errorf("citação não existe em %s: %q", ev.Source, ev.Quote)
 		}
 	}
 	return nil
 }
+
+const (
+	SourceRequest = "pedido"
+	SourceDiff    = "diff"
+	SourceAnswer  = "resposta_do_agente"
+
+	minConfidence = 0.5
+	minQuote      = 8
+	maxQuote      = 600
+	maxTitle      = 120
+	maxBody       = 4000
+	maxItems      = 12
+	maxAnchors    = 3
+)
+
+var topicFormat = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){0,4}$`)
+
+var (
+	topicSeparators = regexp.MustCompile(`[\s_/-]+`)
+	topicEdges      = regexp.MustCompile(`-*\.-*`)
+	withoutAccent   = strings.NewReplacer("á", "a", "à", "a", "â", "a", "ã", "a", "ä", "a", "é", "e", "ê", "e", "è", "e", "í", "i", "ó", "o", "ô", "o",
+		"õ", "o", "ö", "o", "ú", "u", "ü", "u", "ç", "c", "ñ", "n")
+)
+
+// cleanTopic acerta a escrita da chave. O modelo troca hífen por sublinhado ou deixa acento, e isso não é motivo para perder o fato.
+func cleanTopic(key string) string {
+	key = topicSeparators.ReplaceAllString(withoutAccent.Replace(strings.ToLower(strings.TrimSpace(key))), "-")
+	return strings.Trim(topicEdges.ReplaceAllString(key, "."), "-.")
+}
+
+// Verify confere cada item contra o episódio e contra os limites do banco. O que não se sustenta sai, com o motivo;
+// o resto da resposta continua valendo.
+func Verify(raw Extraction, e Episode) (kept []Item, dropped []error) {
+	for i, item := range raw.Items {
+		if i >= maxItems {
+			dropped = append(dropped, fmt.Errorf("%d item(ns) acima do limite de %d", len(raw.Items)-maxItems, maxItems))
+			break
+		}
+		checked, err := item.verify(e)
+		if err != nil {
+			dropped = append(dropped, fmt.Errorf("item %d: %w", i, err))
+			continue
+		}
+		kept = append(kept, checked)
+	}
+	return kept, dropped
+}
+
+func (it Item) verify(e Episode) (Item, error) {
+	if it.Confidence < minConfidence || it.Confidence > 1 {
+		return Item{}, fmt.Errorf("confiança %.2f", it.Confidence)
+	}
+	it.TopicKey = cleanTopic(it.TopicKey)
+	it.Title, it.Body = collapse(withoutNUL(it.Title)), strings.TrimSpace(withoutNUL(it.Body))
+	if !topicFormat.MatchString(it.TopicKey) {
+		return Item{}, fmt.Errorf("topic_key inválido: %q", it.TopicKey)
+	}
+	if n := len([]rune(it.Title)); n < 3 || n > maxTitle {
+		return Item{}, fmt.Errorf("título com %d caracteres", n)
+	}
+	if n := len([]rune(it.Body)); n < 3 || n > maxBody {
+		return Item{}, fmt.Errorf("corpo com %d caracteres", n)
+	}
+	if it.Reason != nil {
+		reason := strings.TrimSpace(withoutNUL(*it.Reason))
+		if it.Reason = &reason; reason == "" {
+			it.Reason = nil
+		}
+	}
+	if len(it.Evidence) == 0 {
+		it.Evidence = e.prove(it.Title)
+	}
+	var valid []Evidence
+	var problem error
+	for _, ev := range it.Evidence {
+		if err := e.supports(ev); err != nil {
+			problem = err
+			continue
+		}
+		if quote := []rune(strings.TrimSpace(ev.Quote)); len(quote) > maxQuote {
+			ev.Quote = string(quote[:maxQuote])
+		} else {
+			ev.Quote = string(quote)
+		}
+		valid = append(valid, ev)
+	}
+	if len(valid) == 0 {
+		return Item{}, errors.Join(errors.New("sem citação válida"), problem)
+	}
+	it.Evidence = valid
+	// Referência inventada não vira troca: o item segue como proposta nova, sempre em revisão.
+	if it.Op == "ADD" {
+		it.TargetRef = nil
+	} else if it.TargetRef == nil || !hasRef(e.ActiveFacts, *it.TargetRef) {
+		it.Op, it.TargetRef, it.Doubtful = "ADD", nil, true
+	}
+	it.Anchors = e.anchors(it.Anchors)
+	return it, nil
+}
+
+// anchors guarda só trechos que o diff deixou no arquivo, já normalizados. Âncora ruim não derruba o item: ele só fica sem vigia.
+func (e Episode) anchors(raw []Anchor) []Anchor {
+	files := diffText(e.Diff)
+	var out []Anchor
+	for _, a := range raw {
+		a.Path = strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(a.Path), "b/"), "./")
+		a.Snippet = anchor.Normalize(withoutNUL(a.Snippet))
+		if len([]rune(a.Snippet)) > anchor.MaxSnippet || anchor.Weak(a.Snippet) || strings.Contains(a.Snippet, "[ REDACTED") {
+			continue
+		}
+		text, ok := files[a.Path]
+		if !ok || !anchor.Parse(text).Contains(anchor.New(a.Path, a.Snippet)) || slices.Contains(out, a) {
+			continue
+		}
+		if out = append(out, a); len(out) == maxAnchors {
+			break
+		}
+	}
+	return out
+}
+
+// diffText devolve, por arquivo, as linhas que o diff mostra depois da mudança.
+func diffText(diff string) map[string]string {
+	out := map[string]string{}
+	current, previous := "", ""
+	for line := range strings.Lines(diff) {
+		switch {
+		case strings.HasPrefix(line, "+++ ") && strings.HasPrefix(previous, "--- "):
+			current = strings.TrimPrefix(strings.TrimSpace(line[4:]), "b/")
+		case current != "" && (line[0] == '+' || line[0] == ' '):
+			out[current] += line[1:]
+		}
+		previous = line
+	}
+	return out
+}
+
+// prove procura no turno a prova que o modelo esqueceu de citar: o pedido ou a linha adicionada que traz todo número do título.
+func (e Episode) prove(title string) []Evidence {
+	want := numberSet(title)
+	if len(want) == 0 {
+		return nil
+	}
+	carries := func(text string) bool {
+		has := withUnits(text)
+		for n := range want {
+			if !has[n] {
+				return false
+			}
+		}
+		return true
+	}
+	if carries(e.UserRequest) {
+		return []Evidence{{Source: SourceRequest, Quote: e.UserRequest}}
+	}
+	for line := range strings.Lines(e.Diff) {
+		if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ ") && carries(line) {
+			return []Evidence{{Source: SourceDiff, Quote: strings.TrimSpace(line[1:])}}
+		}
+	}
+	return nil
+}
+
+func (e Episode) supports(ev Evidence) error {
+	text := map[string]string{SourceRequest: e.UserRequest, SourceDiff: e.Diff, SourceAnswer: e.AssistantFinal}[ev.Source]
+	quote := collapse(ev.Quote)
+	switch {
+	case len([]rune(quote)) < minQuote:
+		return fmt.Errorf("citação curta demais: %q", ev.Quote)
+	case strings.Contains(quote, "[REDACTED:"):
+		return errors.New("citação com segredo mascarado")
+	case !strings.Contains(collapse(text), quote):
+		return fmt.Errorf("citação não existe em %s: %q", ev.Source, ev.Quote)
+	}
+	return nil
+}
+
+// Parse é a leitura sem tolerância usada no teste dos modelos: qualquer item recusado reprova a resposta.
+func Parse(raw string, e Episode) (Extraction, error) {
+	out, err := Decode(raw)
+	if err != nil {
+		return Extraction{}, err
+	}
+	kept, dropped := Verify(out, e)
+	for i, item := range out.Items {
+		for _, ev := range item.Evidence {
+			if err := e.supports(ev); err != nil {
+				dropped = append(dropped, fmt.Errorf("item %d: %w", i, err))
+			}
+		}
+	}
+	for i, item := range kept {
+		if item.Doubtful {
+			dropped = append(dropped, fmt.Errorf("item %d: target_ref não está entre os fatos enviados", i))
+		}
+	}
+	if len(dropped) > 0 {
+		return Extraction{}, errors.Join(dropped...)
+	}
+	out.Items = kept
+	return out, nil
+}
+
+func withoutNUL(s string) string { return strings.ReplaceAll(s, "\x00", "") }
 
 func hasRef(facts []ActiveFact, ref int) bool {
 	for _, f := range facts {
@@ -164,4 +362,14 @@ func CompactSchema() (json.RawMessage, error) {
 		return nil, fmt.Errorf("schema embutido inválido: %w", err)
 	}
 	return b.Bytes(), nil
+}
+
+// Request monta a chamada para os modelos dados, na ordem de preferência.
+func Request(models []string, e Episode) (llm.Request, error) {
+	schema, err := CompactSchema()
+	if err != nil {
+		return llm.Request{}, err
+	}
+	return llm.Request{Models: models, System: SystemPrompt, User: UserMessage(e),
+		SchemaName: "memory_extraction", Schema: schema, MaxTokens: maxTokens}, nil
 }
