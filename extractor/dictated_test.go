@@ -1,6 +1,9 @@
 package extractor
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestDictated(t *testing.T) {
 	ref := 7
@@ -48,6 +51,46 @@ func TestDictated(t *testing.T) {
 		doubtful := Item{Op: "ADD", Doubtful: true, Title: "Prazo de 15 dias", Body: "Prazo de 15 dias.", Confidence: 0.9, Evidence: []Evidence{{SourceRequest, said}}}
 		if got := doubtful.Dictated(Episode{}); got != want {
 			t.Errorf("alvo que não existe, %q: %v", said, got)
+		}
+	}
+}
+
+func TestDictatedMayCiteNeighbour(t *testing.T) {
+	said := "o estoque de câmera dispara reposição abaixo de 18 unidades"
+	it := Item{Op: "ADD", Title: "Reposição de câmera abaixo de 18 unidades", Body: "Repõe abaixo de 18 unidades, separada do pedido mínimo de 10 unidades.",
+		Confidence: 0.9, Evidence: []Evidence{{SourceRequest, said}}}
+	if it.Dictated(Episode{ActiveFacts: []ActiveFact{{Ref: 1, Title: "Devolução de suco em até 10 dias"}}}) {
+		t.Error("aceitou número de uma regra sem relação")
+	}
+	near := Episode{ActiveFacts: []ActiveFact{{Ref: 1, Title: "Pedido mínimo de câmera de 10 unidades"}}}
+	if !it.Dictated(near) {
+		t.Error("reteve por citar a regra vizinha")
+	}
+	it.Title = "Reposição de câmera abaixo de 10 unidades"
+	if it.Dictated(near) {
+		t.Error("o título trouxe o valor da vizinha")
+	}
+}
+
+// O modelo às vezes devolve o fato certo com a lista de provas vazia; sem isto, a mudança sumia e o valor antigo seguia valendo.
+func TestVerifyFindsMissingProof(t *testing.T) {
+	change := Item{Op: "CONTRADICTS", Kind: "BUSINESS_RULE", TopicKey: "saque.minimo", Scope: "project", Title: "Saque mínimo de R$ 40", Body: "Saque a partir de R$ 40.", Confidence: 0.7}
+	diff := "--- a/src/saque.ts\n+++ b/src/saque.ts\n@@ -1 +1 @@\n-const SAQUE_MINIMO = 25\n+const SAQUE_MINIMO = 40\n"
+	for name, c := range map[string]struct {
+		e    Episode
+		want string
+	}{
+		"no código": {Episode{UserRequest: "refatora o saque", Diff: diff}, SourceDiff + ":const SAQUE_MINIMO = 40"},
+		"no pedido": {Episode{UserRequest: "o saque mínimo é 40 reais", Diff: diff}, SourceRequest + ":o saque mínimo é 40 reais"},
+		"em nenhum": {Episode{UserRequest: "refatora o saque", Diff: strings.ReplaceAll(diff, "40", "45")}, ""},
+	} {
+		kept, _ := Verify(Extraction{Items: []Item{change}}, c.e)
+		got := ""
+		if len(kept) == 1 {
+			got = kept[0].Evidence[0].Source + ":" + kept[0].Evidence[0].Quote
+		}
+		if got != c.want {
+			t.Errorf("%s: %q", name, got)
 		}
 	}
 }

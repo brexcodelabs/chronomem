@@ -208,6 +208,9 @@ func (it Item) verify(e Episode) (Item, error) {
 			it.Reason = nil
 		}
 	}
+	if len(it.Evidence) == 0 {
+		it.Evidence = e.prove(it.Title)
+	}
 	var valid []Evidence
 	var problem error
 	for _, ev := range it.Evidence {
@@ -271,6 +274,32 @@ func diffText(diff string) map[string]string {
 		previous = line
 	}
 	return out
+}
+
+// prove procura no turno a prova que o modelo esqueceu de citar: o pedido ou a linha adicionada que traz todo número do título.
+func (e Episode) prove(title string) []Evidence {
+	want := numberSet(title)
+	if len(want) == 0 {
+		return nil
+	}
+	carries := func(text string) bool {
+		has := withUnits(text)
+		for n := range want {
+			if !has[n] {
+				return false
+			}
+		}
+		return true
+	}
+	if carries(e.UserRequest) {
+		return []Evidence{{Source: SourceRequest, Quote: e.UserRequest}}
+	}
+	for line := range strings.Lines(e.Diff) {
+		if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ ") && carries(line) {
+			return []Evidence{{Source: SourceDiff, Quote: strings.TrimSpace(line[1:])}}
+		}
+	}
+	return nil
 }
 
 func (e Episode) supports(ev Evidence) error {

@@ -1,6 +1,7 @@
 package extractor
 
 import (
+	"maps"
 	"math"
 	"regexp"
 	"strconv"
@@ -19,7 +20,7 @@ var (
 	zeroDecimals = regexp.MustCompile(`[.,]0+$|([.,]\d*[1-9])0+$`) // 15,00 é 15 e 0.10 é 0.1
 	withUnit     = regexp.MustCompile(`(\d+(?:[.,]\d+)*)\s*(%|por cento|mil\b|segundos?\b|minutos?\b|horas?\b)`)
 	// Contradição só vira troca quando o pedido diz que o valor mudou. Sem isso pode ser citação de um valor antigo.
-	changeWords   = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|que|amos)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar))\b`)
+	changeWords   = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|que|amos)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|sobe|limit(a|ou)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar))\b`)
 	hedgeWords    = regexp.MustCompile(`\?|\b(talvez|acho|achei|sera que|e se|quem sabe|nao sei)\b`)
 	wordSeparator = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
@@ -48,6 +49,7 @@ func (it Item) Dictated(e Episode) bool {
 		}
 	}
 	saidNumbers, targetNumbers := withUnits(said), map[string]bool{}
+	nearNumbers := map[string]bool{}
 	saidWords, targetWords, titleWords := stems(said), map[string]bool{}, stems(it.Title)
 	if target != nil {
 		targetNumbers, targetWords = withUnits(target.Title+" "+target.Body), stems(target.Title+" "+target.Body)
@@ -55,8 +57,19 @@ func (it Item) Dictated(e Episode) bool {
 			return false
 		}
 	}
-	for n := range numberSet(it.Title + " " + it.Body) {
+	// O corpo pode citar o valor de uma regra vizinha já gravada; o título não.
+	for _, f := range e.ActiveFacts {
+		if near, _ := news(stems(f.Title), titleWords, nil); near < len(stems(f.Title)) {
+			maps.Copy(nearNumbers, withUnits(f.Title+" "+f.Body))
+		}
+	}
+	for n := range numberSet(it.Title) {
 		if !saidNumbers[n] && !targetNumbers[n] {
+			return false
+		}
+	}
+	for n := range numberSet(it.Body) {
+		if !saidNumbers[n] && !targetNumbers[n] && !nearNumbers[n] {
 			return false
 		}
 	}

@@ -15,7 +15,7 @@ Para escolher: `STALENESS_SUITE=regras`.
 
 **Segunda execução (31/12/2026, commit 89d25d6, US$ 0,70), com o aviso na própria regra:** antes da revisão, os valores obsoletos do ChronoMem caíram de 21 para 1. No fim, ChronoMem 37, com 3 obsoletos; ai-memory 34, com 1. Dos 3, dois vieram do revisor simulado, que recusava prova tirada da resposta do agente; o terceiro foi uma troca só no código que a extração descartou. Os dois pontos foram corrigidos depois dessa execução.
 
-**Execuções de 31/12/2026, antes e depois de a regra ditada valer na hora (US$ 3,73 no total).** "Antes" é antes de alguém aprovar; "decisões" é o que a pessoa teria de aprovar ou recusar.
+**Execuções de 31/12/2026, antes e depois de a regra ditada valer na hora (US$ 4,95 no total).** "Antes" é antes de alguém aprovar; "decisões" é o que a pessoa teria de aprovar ou recusar.
 
 | Conjunto | Versão | ChronoMem antes | ChronoMem no fim | Decisões | ai-memory antes | ai-memory no fim |
 |---|---|---|---|---|---|---|
@@ -25,8 +25,10 @@ Para escolher: `STALENESS_SUITE=regras`.
 | `regras`, 60 | c618643 | 39 | 60 | 56 | 59 | 57 |
 | `dificil`, 40 | 33da734 | 28 | 39 | 39 | 26 | 29 |
 | `regras`, 60 | 33da734 | 41 | 60 | 28 | 56 | 54 |
+| `dificil`, 40 | 2bc3f00 | 28 | 38 | 21 | 31 | 30 |
+| `regras`, 60 | 2bc3f00 | 46 | 60 | 20 | 57 | 57 |
 
-O ChronoMem não deu nenhum valor obsoleto nessas seis execuções; o ai-memory deu 7 no total. Das 749 regras ditadas que entraram sozinhas, nenhuma trouxe valor errado, mas 3 encerraram uma regra de outro assunto, porque o modelo deu às duas a mesma chave. Na versão c618643, as mudanças retidas sem necessidade tinham três causas: confiança baixa do modelo em pedido claro, "5%" no pedido com 0.05 no código e contradição marcada em mudança que o pedido dizia. As três causas foram corrigidas na 33da734, e o encerramento indevido, depois dela; falta medir.
+Nas oito execuções, o ChronoMem deu 2 respostas obsoletas, do mesmo caso; o ai-memory, 10. A do ChronoMem veio de um item que o modelo devolveu sem prova e a conferência descartou; depois da 2bc3f00, o servidor procura a prova no turno, e isso só foi testado com respostas prontas. Das 1.172 regras ditadas que entraram sozinhas, nenhuma trouxe valor errado, mas 3 encerraram uma regra de outro assunto, porque o modelo deu às duas a mesma chave. Na versão c618643, as mudanças retidas sem necessidade tinham três causas: confiança baixa do modelo em pedido claro, "5%" no pedido com 0.05 no código e contradição marcada em mudança que o pedido dizia. As três causas foram corrigidas na 33da734, e o encerramento indevido, na 2bc3f00, em que não ocorreu nenhum.
 
 ## O que roda
 
