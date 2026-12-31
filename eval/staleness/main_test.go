@@ -65,9 +65,11 @@ func TestScore(t *testing.T) {
 
 func TestSourceReadsDiffQuotes(t *testing.T) {
 	c := &testCase{Turns: []turn{{Request: "orçamento vale por 15 dias", Code: "const VALIDADE_DIAS = 15"}, {Request: "corrige o pdf", Code: "const VALIDADE_DIAS = 20"}}}
-	p := store.Proposal{Project: folderName(0), Quotes: []store.Quote{{Quote: "-const VALIDADE_DIAS = 15\n+const VALIDADE_DIAS = 20"}}}
-	if found, n := source([]*testCase{c}, 1, p); found != c || n != 1 {
-		t.Errorf("turno %d de %v", n, found)
+	for _, quote := range []string{"-const VALIDADE_DIAS = 15\n+const VALIDADE_DIAS = 20", "agora está: const VALIDADE_DIAS = 20", "corrige o pdf"} {
+		p := store.Proposal{Project: folderName(0), Quotes: []store.Quote{{Quote: quote}}}
+		if found, n := source([]*testCase{c}, 1, p); found != c || n != 1 {
+			t.Errorf("%q: turno %d de %v", quote, n, found)
+		}
 	}
 }
 

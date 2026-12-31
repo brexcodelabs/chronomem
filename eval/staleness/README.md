@@ -13,6 +13,8 @@ Para escolher: `STALENESS_SUITE=regras`.
 
 **Segundo conjunto, primeira execução (30/12/2026, horário de Brasília, commit bf88747, US$ 0,70):** certas no fim, de 40: ChronoMem 40, ai-memory 31, com 1 valor obsoleto do ai-memory. Esse 40 supõe que alguém aprovou as 327 propostas sem errar. Antes da revisão: ChronoMem 0, com 21 obsoletos e 19 "em revisão"; ai-memory 34, com 1 obsoleto. Em 8 casos o código muda sem o pedido explicar, e o "não sei" do ai-memory ali é uma resposta defensável. Os 21 obsoletos têm causa conhecida: o aviso de mudança pendente perdia espaço no contexto inicial e não aparecia na busca.
 
+**Segunda execução (31/12/2026, commit 89d25d6, US$ 0,70), com o aviso na própria regra:** antes da revisão, os valores obsoletos do ChronoMem caíram de 21 para 1. No fim, ChronoMem 37, com 3 obsoletos; ai-memory 34, com 1. Dos 3, dois vieram do revisor simulado, que recusava prova tirada da resposta do agente; o terceiro foi uma troca só no código que a extração descartou. Os dois pontos foram corrigidos depois dessa execução.
+
 ## O que roda
 
 - No conjunto `regras`, 60 regras fictícias em `cases.json`, 10 de cada tipo: mudança explícita, dita com outras palavras, visível só no código, duas mudanças seguidas, volta ao valor antigo e distração que cita o valor antigo depois da mudança. Elas ficam em 10 projetos, com 6 regras cada.

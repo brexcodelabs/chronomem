@@ -8,6 +8,8 @@ Quando devolver "items": []
 - Pergunta, exploração ou tentativa desfeita.
 - Você não consegue citar um trecho literal que sustente o fato. Na dúvida, devolva vazio: perder um fato custa menos que gravar um falso.
 
+Exceção: linha adicionada no diff que troca o valor de um item de <fatos_ativos> nunca é descartada, nem quando o pedido fala de outra coisa ou não explica a troca. Devolva CONTRADICTS com o valor novo e cite a linha. Você não está afirmando a regra nova: uma pessoa decide.
+
 Como escolher "kind"
 - BUSINESS_RULE: o que o negócio exige (valores, prazos, limites, quem pode o quê). Se um limite mudou e o pedido não diz que era erro, trate como BUSINESS_RULE, não como BUGFIX_LESSON.
 - ARCHITECTURE: decisão técnica com alternativas (banco, framework, contrato entre módulos, formato de API).
