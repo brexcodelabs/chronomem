@@ -22,9 +22,9 @@ var (
 	zeroDecimals = regexp.MustCompile(`[.,]0+$|([.,]\d*[1-9])0+$`) // 15,00 é 15 e 0.10 é 0.1
 	withUnit     = regexp.MustCompile(`(\d+(?:[.,]\d+)*)\s*(%|por cento|mil\b|segundos?\b|minutos?\b|horas?\b)`)
 	// Contradição só vira troca quando o pedido diz que o valor mudou. Sem isso pode ser citação de um valor antigo.
-	changeWords = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|que|amos)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|sobe|cai(u|em|ram)? (para|pra|a)|limit(a|ou)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar|am)|desfa(z|ca|zer)|revert(a|e|er)|liber(a|e|ar|ou)|ped(iu|iram)|exigi(u|ram)|substitu(i|a|ir|iu))\b`)
+	changeWords = regexp.MustCompile(`\b(agora|pass(a|am|ou|aram)|mud(a|ou|ar|e|amos)|troc(a|ou|ar|amos)|troqu(e|em)|aument(a|ou|ar|e)|diminu(i|iu|ir|a)|reduz(iu|ir)?|sub(iu|ir)|sobe|cai(u|em|ram)? (para|pra|a)|limit(a|ou)|baix(ou|ar)|vir(a|ou)|deix(a|ou) de|em vez de|no lugar de|volt(a|ou|ar|am)|desfa(z|ca|zer)|revert(a|e|er)|liber(a|e|ar|ou)|ped(iu|iram)|exigi(u|ram)|substitu(i|a|ir|iu))\b`)
 	// Mais forte que "agora": o pedido fala em pôr uma coisa no lugar de outra.
-	swapWords     = regexp.MustCompile(`\b(troc(a|ou|ar|que|amos)|substitu(i|a|ir|iu)|migr(a|ou|ar|e|amos)|em vez de|no lugar de)\b`)
+	swapWords     = regexp.MustCompile(`\b(troc(a|ou|ar|amos)|troqu(e|em)|substitu(i|a|ir|iu)|migr(a|ou|ar|e|amos)|em vez de|no lugar de)\b`)
 	hedgeWords    = regexp.MustCompile(`\?|\b(talvez|acho|achei|sera que|e se|quem sabe|nao sei)\b`)
 	wordSeparator = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
@@ -158,14 +158,21 @@ var (
 	redundant = regexp.MustCompile(`\b(so|somente|apenas) (a partir|depois|apos|ate|com|quando|se)\b`)
 	// "A auditoria não deixou: volta a valer 60" conta o motivo; a regra vem depois dos dois pontos.
 	refused = regexp.MustCompile(`\bnao (\w+(ou|eu|iu)|foi)\b[^:;.]*:`)
+	// "não mais por quem coordena" no pedido e "o supervisor não aprova mais" na regra dizem o mesmo: quem saiu.
+	noLonger = regexp.MustCompile(`\bnao( \w+){0,3} mais\b`)
 )
 
 // sameLimits recusa a regra que perdeu ou ganhou uma negação, uma exceção ou um "só" em relação ao que o usuário disse.
 func sameLimits(said, title, body, old string) bool {
+	gone := noLonger.MatchString(oldValue.FindString(plainText(said)))
 	heard := oldValue.ReplaceAllString(refused.ReplaceAllString(plainText(said), " "), " ")
 	said = redundant.ReplaceAllString(heard, "$2")
 	title, old = redundant.ReplaceAllString(plainText(title), "$2"), plainText(old)
-	written := title + " " + redundant.ReplaceAllString(plainText(body), "$2")
+	body = redundant.ReplaceAllString(plainText(body), "$2")
+	if gone {
+		body = withoutGone(title, body, old)
+	}
+	written := title + " " + body
 	only := limits[len(limits)-1].said.MatchString(said)
 	for i, l := range limits {
 		if l.said.MatchString(said) && !l.meant.MatchString(written) {
@@ -179,6 +186,27 @@ func sameLimits(said, title, body, old string) bool {
 		}
 	}
 	return true
+}
+
+// withoutGone tira do corpo a negação sobre quem saiu. Se a frase fala do valor novo, ela pode estar invertida e continua na conferência.
+func withoutGone(title, body, old string) string {
+	known, fresh := stems(old), map[string]bool{}
+	for w := range stems(title) {
+		if !known[w] {
+			fresh[w] = true
+		}
+	}
+	var out []string
+	from := 0
+	for _, end := range append(sentenceEnd.FindAllStringIndex(body, -1), []int{len(body), len(body)}) {
+		sentence := body[from:end[1]]
+		from = end[1]
+		if !shares(stems(sentence), fresh) {
+			sentence = noLonger.ReplaceAllString(sentence, " ")
+		}
+		out = append(out, sentence)
+	}
+	return strings.Join(out, "")
 }
 
 var (
@@ -296,6 +324,9 @@ func (it Item) SameSubject(oldTitle string) bool {
 		if title[w] || said[w] {
 			kept++
 		}
+	}
+	if it.Swapped != "" && it.Swapped == oldTitle {
+		return kept > 0
 	}
 	fresh := numberSet(it.Title)
 	for w := range title {
