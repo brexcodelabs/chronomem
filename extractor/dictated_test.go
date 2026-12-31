@@ -46,6 +46,8 @@ func TestDictated(t *testing.T) {
 		"nome curto não dito":          {"SUPERSEDE", "Validação da API usa Zod", "A validação da API usa Zod.", "arruma a validação da api", SourceRequest, "Validação da API usa Yup", 0.9, false},
 		"volta ao que era":             {"SUPERSEDE", "Só administrador pode excluir cliente", "Somente administrador contém a permissão de excluir.", "deu problema: volta a regra, só o administrador pode excluir cliente", SourceRequest, "Administrador e atendente podem excluir cliente", 0.9, true},
 		"desfaça":                      {"CONTRADICTS", "Pedido espera pagamento por 5 dias", "Espera 5 dias.", "desfaça a mudança: o pedido espera o pagamento por 5 dias, como antes", SourceRequest, "Pedido espera pagamento por 2 dias", 0.8, true},
+		"alguém pediu":                 {"CONTRADICTS", "Professor lança faltas até 4 dias após a aula", "Até 4 dias.", "a secretaria pediu 4 dias depois da aula", SourceRequest, "Professor lança faltas até 7 dias após a aula", 0.8, true},
+		"produto de três letras":       {"SUPERSEDE", "Reposição de mel abaixo de 9 unidades", "Abaixo de 9 unidades.", "a reposição de mel é abaixo de 9 unidades", SourceRequest, "Reposição de iogurte abaixo de 5 unidades", 0.9, false},
 		"mesmo prazo de outro produto": {"SUPERSEDE", "Devolução de contrabaixo em até 25 dias", "Até 25 dias.", "a devolução de contrabaixo é aceita até 25 dias depois da compra", SourceRequest, "Devolução de violão em até 25 dias", 0.9, false},
 	} {
 		it := Item{Op: c.op, Title: c.title, Body: c.body, Confidence: c.confidence, Evidence: []Evidence{{Source: c.source, Quote: c.said}}}
@@ -121,6 +123,9 @@ func TestDictatedKeepsTheLimits(t *testing.T) {
 		"restrição em outra forma": {"só cliente ouro parcela em 12 vezes", "só cliente ouro parcela em 12 vezes", "Parcela em 12 vezes exclusiva do cliente ouro", "Parcela em 12 vezes.", true},
 		"só a partir de":           {"frete grátis agora só a partir de 350 reais", "frete grátis agora só a partir de 350 reais", "Frete grátis a partir de R$ 350", "Frete grátis a partir de R$ 350.", true},
 		"valor antigo negado":      {"a multa é de 5%, não 2%", "a multa é de 5%, não 2%", "Multa de 5%", "Multa de 5%.", true},
+		"motivo com negação":       {"a auditoria não deixou: o código volta a valer 60 segundos", "o código volta a valer 60 segundos", "Código válido por 60 segundos", "Código válido por 60 segundos.", true},
+		"negação antes de vírgula": {"quem não pagou parcela em 12 vezes", "parcela em 12 vezes", "Parcela em 12 vezes", "Parcela em 12 vezes.", false},
+		"só diz que outros não":    {"só cliente ouro parcela em 12 vezes", "só cliente ouro parcela em 12 vezes", "Só cliente ouro parcela em 12 vezes", "Os outros clientes não parcelam em 12 vezes.", true},
 		"negação em outra frase":   {"não mexe no layout. a multa é de 5%", "a multa é de 5%", "Multa de 5%", "Multa de 5%.", true},
 		"negação em outra linha":   {"- não mexe no layout\n- a multa é de 5%", "a multa é de 5%", "Multa de 5%", "Multa de 5%.", true},
 	} {
@@ -200,6 +205,32 @@ func TestOrdered(t *testing.T) {
 		}
 		if ok && (len(got.Evidence) != 2 || e.supports(got.Evidence[0]) != nil || e.supports(got.Evidence[1]) != nil) {
 			t.Errorf("%s: provas = %+v", name, got.Evidence)
+		}
+	}
+}
+
+// Confirmação com outro valor ou de outra coisa não pode sumir com o que o usuário disse.
+func TestConfirmMustRepeatTheFact(t *testing.T) {
+	for name, c := range map[string]struct {
+		target, title, said, op, want string
+		dictated                      bool
+	}{
+		"igual":                    {"Devolução de nível aceita até 13 dias", "Devolução de nível aceita até 13 dias", "a devolução de nível é aceita até 13 dias", "CONFIRM", "Devolução de nível aceita até 13 dias", false},
+		"número por extenso":       {"Pagamento aguardado por 2 dias", "Pagamento aguardado por 2 dias", "o pagamento é aguardado por dois dias", "CONFIRM", "Pagamento aguardado por 2 dias", false},
+		"outro valor":              {"Pagamento aguardado por 2 dias", "Pagamento aguardado por 5 dias", "desfaça a mudança: o pagamento é aguardado por 5 dias", "CONTRADICTS", "Pagamento aguardado por 5 dias", true},
+		"outro valor só na frase":  {"Pagamento aguardado por 2 dias", "Pagamento aguardado por 2 dias", "o pagamento é aguardado por 5 dias", "CONTRADICTS", "o pagamento é aguardado por 5 dias", false},
+		"outro produto, título já": {"Devolução de nível aceita até 13 dias", "Devolução de serra aceita até 13 dias", "a devolução de serra é aceita até 13 dias", "ADD", "Devolução de serra aceita até 13 dias", false},
+		"outro produto":            {"Devolução de nível aceita até 13 dias", "Devolução de nível aceita até 13 dias", "a devolução de serra é aceita até 13 dias", "ADD", "a devolução de serra é aceita até 13 dias", false},
+	} {
+		ref := 11
+		e := Episode{UserRequest: c.said, ActiveFacts: []ActiveFact{{Ref: ref, TopicKey: "a.b", Title: c.target, Body: c.target + "."}}}
+		raw := Item{Op: "CONFIRM", TargetRef: &ref, Kind: "BUSINESS_RULE", TopicKey: "a.b", Scope: "project", Title: c.title, Body: c.title + ".", Confidence: 0.9, Evidence: []Evidence{{SourceRequest, c.said}}}
+		kept, dropped := Verify(Extraction{Items: []Item{raw}}, e)
+		if len(kept) != 1 {
+			t.Fatal(name, dropped)
+		}
+		if got := kept[0]; got.Op != c.op || got.Title != c.want || got.Dictated(e) != c.dictated {
+			t.Errorf("%s: %s %q, ditada %v", name, got.Op, got.Title, got.Dictated(e))
 		}
 	}
 }

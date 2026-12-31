@@ -208,7 +208,7 @@ func (j *Job) apply(ctx context.Context, tx pgx.Tx, item extractor.Item) error {
 		}
 		for _, o := range others {
 			// Outra regra com o mesmo assunto, ou a mesma regra com outro assunto: a pessoa decide.
-			if o.Similar == item.MayReplace(o.Title, o.Similar) {
+			if o.Similar == item.SameSubject(o.Title) {
 				return nil
 			}
 		}

@@ -248,7 +248,7 @@ func (it Item) verify(e Episode) (Item, error) {
 		it.Op, it.TargetRef, it.Doubtful = "ADD", nil, true
 	}
 	it.Anchors = e.anchors(it.Anchors)
-	return it, nil
+	return it.checkConfirm(e), nil
 }
 
 // anchors guarda só trechos que o diff deixou no arquivo, já normalizados. Âncora ruim não derruba o item: ele só fica sem vigia.

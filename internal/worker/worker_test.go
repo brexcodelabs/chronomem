@@ -255,7 +255,9 @@ func TestDictatedWaitsOnSimilarTopic(t *testing.T) {
 	for _, c := range []struct{ topic, title, said, want string }{
 		{"cobranca.multa", "Multa por atraso de 2%", "a multa por atraso é de 2%", "1"},
 		{"cobranca.multas", "Multa por atraso de 5%", "a multa por atraso agora é 5%", "1"},
-		{"cobranca.multa-b", "Boleto vence em 10 dias", "o boleto vence em 10 dias", "2"},
+		{"estoque.reposicao-iogurte", "Reposição de iogurte abaixo de 5 unidades", "a reposição de iogurte é abaixo de 5 unidades", "2"},
+		{"estoque.reposicao-iogurtes", "Reposição de mel abaixo de 9 unidades", "a reposição de mel é abaixo de 9 unidades", "3"},
+		{"cobranca.multa-b", "Boleto vence em 10 dias", "o boleto vence em 10 dias", "4"},
 	} {
 		model.answer = says(t, item{"topic_key": c.topic, "title": c.title, "body": c.title + ".", "evidence": quote("pedido", c.said)})
 		f.Turn(t, store.Episode{UserIntent: c.said, AssistantFinal: "feito"})
