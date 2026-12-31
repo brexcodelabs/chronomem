@@ -26,6 +26,29 @@ No painel da Cloudflare, aponte o hostname do túnel para `http://app:8080`.
 
 A pasta `secrets/` não entra na cópia de segurança. Guarde os valores no seu gerenciador de senhas.
 
+### Com Dokploy
+
+Use `docker-compose.dokploy.yml` no lugar dos passos acima. O Traefik do painel recebe o domínio, sem túnel, e as senhas do banco são geradas na VPS na primeira subida.
+
+1. Crie um serviço Compose (tipo Docker Compose) apontando para o repositório, com o caminho `./deploy/docker-compose.dokploy.yml`.
+2. Em Environment, defina `CHRONOMEM_VERSION` (o commit publicado) e `CHRONOMEM_PUBLIC_URL`.
+3. Em Domains, aponte o domínio para o serviço `chronomem-app`, porta 8080, com HTTPS.
+4. Publique. A migração roda sozinha antes do servidor.
+
+Nos outros passos deste guia, troque `app` por `chronomem-app`, `db` por `chronomem-db` e `migrate` por `chronomem-migrate`.
+
+Este Compose ainda não recebe a `review_key` nem a chave do OpenRouter: a captura funciona, e o painel de revisão e a extração ficam desligados.
+
+Para a cópia de segurança, acrescente a `/etc/chronomem/backup.env` o nome do serviço do banco e o App Name do serviço no painel:
+
+```bash
+CHRONOMEM_DB_SERVICE=chronomem-db
+COMPOSE_PROJECT_NAME=nome-do-app-no-dokploy
+COMPOSE_FILE=docker-compose.dokploy.yml
+CHRONOMEM_VERSION=backup
+CHRONOMEM_PUBLIC_URL=https://mem.exemplo.com
+```
+
 ## 2. Ligar uma máquina
 
 Na VPS, um token por máquina e agente. Ele aparece uma vez só:
