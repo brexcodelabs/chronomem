@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -49,10 +50,13 @@ type indexOutput struct {
 	Items   []store.Entry `json:"items"`
 	Alerts  []store.Alert `json:"alerts"`
 	Omitted int           `json:"omitted"`
+
+	Proposals    []store.Proposed `json:"proposals"`
+	WaitingTurns int              `json:"waiting_turns"`
 }
 
-func toIndexOutput(sess store.Session, i store.Index) indexOutput {
-	return indexOutput{sess.Ctx, sess.Project, sess.Module, sess.Epoch, i.Rules, i.Items, i.Alerts, i.Omitted}
+func toIndexOutput(sess store.Session, i store.Index, waiting int) indexOutput {
+	return indexOutput{sess.Ctx, sess.Project, sess.Module, sess.Epoch, i.Rules, i.Items, i.Alerts, i.Omitted, i.Proposals, waiting}
 }
 
 type searchInput struct {
@@ -62,8 +66,10 @@ type searchInput struct {
 }
 
 type searchOutput struct {
-	Items   []store.Entry `json:"items"`
-	Omitted int           `json:"omitted"`
+	Items        []store.Entry       `json:"items"`
+	Omitted      int                 `json:"omitted"`
+	Proposals    []store.Proposed    `json:"proposals"`
+	WaitingTurns []store.WaitingTurn `json:"waiting_turns"`
 }
 
 type timelineInput struct {
@@ -78,6 +84,7 @@ type timelineOutput struct {
 	PendingChange bool                  `json:"pending_change"`
 	Entries       []store.TimelineEntry `json:"entries"`
 	Omitted       int                   `json:"omitted"`
+	Proposals     []store.Proposed      `json:"proposals"`
 }
 
 type getInput struct {
@@ -86,9 +93,10 @@ type getInput struct {
 }
 
 type getOutput struct {
-	Items    []store.Item `json:"items"`
-	NotFound []int        `json:"not_found"`
-	Omitted  int          `json:"omitted"`
+	Items     []store.Item     `json:"items"`
+	NotFound  []int            `json:"not_found"`
+	Omitted   int              `json:"omitted"`
+	Proposals []store.Proposed `json:"proposals"`
 }
 
 type evidenceInput struct {
@@ -228,12 +236,21 @@ func (s *Server) memIndex(ctx context.Context, id store.Identity, in indexInput)
 	if err != nil {
 		return indexOutput{}, err
 	}
-	return toIndexOutput(sess, index), nil
+	waiting, err := s.store.WaitingTurns(ctx, sess)
+	return toIndexOutput(sess, index, waiting), err
 }
 
 func (s *Server) memSearch(ctx context.Context, _ store.Identity, sess store.Session, in searchInput) (searchOutput, error) {
 	items, omitted, err := s.store.Search(ctx, sess, in.Query, in.Limit)
-	return searchOutput{items, omitted}, err
+	if err != nil {
+		return searchOutput{}, err
+	}
+	proposals, err := s.store.SearchProposals(ctx, sess, in.Query, items)
+	if err != nil {
+		return searchOutput{}, err
+	}
+	turns, err := s.store.SearchWaiting(ctx, sess, in.Query)
+	return searchOutput{items, omitted, proposals, turns}, err
 }
 
 func (s *Server) memTimeline(ctx context.Context, _ store.Identity, sess store.Session, in timelineInput) (timelineOutput, error) {
@@ -266,12 +283,23 @@ func (s *Server) memTimeline(ctx context.Context, _ store.Identity, sess store.S
 		return timelineOutput{}, err
 	}
 	pending, err := s.store.TopicPending(ctx, sess, topic)
-	return timelineOutput{topic, pending, entries, omitted}, err
+	if err != nil {
+		return timelineOutput{}, err
+	}
+	proposals, err := s.store.TopicProposals(ctx, sess, topic)
+	return timelineOutput{topic, pending, entries, omitted, proposals}, err
 }
 
 func (s *Server) memGet(ctx context.Context, _ store.Identity, sess store.Session, in getInput) (getOutput, error) {
 	items, missing, omitted, err := s.store.Items(ctx, sess, in.Refs)
-	return getOutput{items, missing, omitted}, err
+	if err != nil {
+		return getOutput{}, err
+	}
+	proposals, err := s.store.RefProposals(ctx, sess, in.Refs)
+	missing = slices.DeleteFunc(missing, func(ref int) bool {
+		return slices.ContainsFunc(proposals, func(p store.Proposed) bool { return p.Ref == ref })
+	})
+	return getOutput{items, missing, omitted, proposals}, err
 }
 
 func (s *Server) memEvidence(ctx context.Context, _ store.Identity, sess store.Session, in evidenceInput) (evidenceOutput, error) {

@@ -87,6 +87,8 @@ type Index struct {
 	Items   []Entry
 	Alerts  []Alert
 	Omitted int
+	// Proposals traz os valores que esperam aprovação, fora do orçamento dos fatos vigentes.
+	Proposals []Proposed
 }
 
 type indexKey struct{ project, module string }
@@ -175,7 +177,9 @@ func (s *Store) buildIndex(ctx context.Context, key indexKey) (Index, error) {
 	if err != nil {
 		return Index{}, fmt.Errorf("ler alertas: %w", err)
 	}
-	return packIndex(found, alerts, total), nil
+	out := packIndex(found, alerts, total)
+	out.Proposals, err = s.indexProposals(ctx, key)
+	return out, err
 }
 
 func packIndex(found []indexRow, alerts []Alert, total int) Index {

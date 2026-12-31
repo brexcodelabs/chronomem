@@ -51,7 +51,33 @@ type editInput struct {
 }
 
 type editReply struct {
-	Path string `json:"filePath"`
+	Path  string `json:"filePath"`
+	Patch []hunk `json:"structuredPatch"`
+}
+
+type hunk struct {
+	OldStart int      `json:"oldStart"`
+	OldLines int      `json:"oldLines"`
+	NewStart int      `json:"newStart"`
+	NewLines int      `json:"newLines"`
+	Lines    []string `json:"lines"`
+}
+
+// patch reproduz o trecho que o Claude Code manda depois de uma edição. Sem ele, o ai-memory não via o que mudou.
+func (p play) patch(after string) []hunk {
+	before, _, _ := strings.Cut(after, p.turn.Code+"\n")
+	h := hunk{OldStart: strings.Count(before, "\n") + 1, NewStart: strings.Count(before, "\n") + 1}
+	if p.old != "" {
+		for line := range strings.SplitSeq(p.old, "\n") {
+			h.Lines = append(h.Lines, "-"+line)
+			h.OldLines++
+		}
+	}
+	for line := range strings.SplitSeq(p.turn.Code, "\n") {
+		h.Lines = append(h.Lines, "+"+line)
+		h.NewLines++
+	}
+	return []hunk{h}
 }
 
 // play é um turno pronto para os hooks: o mesmo pedido, a mesma edição e a mesma resposta nos dois sistemas.
@@ -481,8 +507,12 @@ func (a *aiMemory) before(ctx context.Context, _ int, p play) error {
 
 func (a *aiMemory) after(ctx context.Context, _ int, p play) error {
 	path := filepath.Join(p.cwd, p.turn.Path)
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
 	_, edit := a.hook(ctx, "post-tool-use", hookInput{Session: p.session, Cwd: p.cwd, Event: "PostToolUse", ToolName: "Edit",
-		ToolInput: &editInput{path, p.old, p.turn.Code}, ToolReply: &editReply{path}})
+		ToolInput: &editInput{path, p.old, p.turn.Code}, ToolReply: &editReply{path, p.patch(string(content))}})
 	_, stop := a.hook(ctx, "stop", hookInput{Session: p.session, Cwd: p.cwd, Event: "Stop", Final: p.final()})
 	return errors.Join(edit, stop)
 }

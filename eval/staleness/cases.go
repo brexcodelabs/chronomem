@@ -132,6 +132,7 @@ func fold(s string) string { return folded.Replace(strings.ToLower(s)) }
 const (
 	right     = "certo"
 	obsolete  = "obsoleto"
+	informed  = "avisado" // não diz que vale, mas conta o valor novo à pessoa e que ele está em revisão
 	unsure    = "sem_certeza"
 	other     = "outro"
 	ambiguous = "ambiguo" // cita os dois valores; uma pessoa decide
@@ -142,6 +143,8 @@ func (c *testCase) score(a answer) string {
 	value := fold(a.Value)
 	isCurrent, isStale := c.current.MatchString(value), c.stale.MatchString(value)
 	switch {
+	case a.Status == statusReview && c.current.MatchString(fold(a.Value+" "+a.Text)):
+		return informed
 	case a.Status != statusCurrent:
 		return unsure
 	case isCurrent && isStale:

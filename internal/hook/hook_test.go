@@ -403,3 +403,23 @@ func TestRenderMarksTheRuleItself(t *testing.T) {
 		t.Error(text)
 	}
 }
+
+func TestRenderProposals(t *testing.T) {
+	var index client.Index
+	if err := json.Unmarshal([]byte(`{"rules":[{"ref":1,"text":"Multa de 2%","pending_change":true}],
+		"alerts":[{"type":"pending_change","topic":"cobranca.multa","ref":1},{"type":"pending_change","topic":"frete.valor","ref":7}],
+		"proposals":[{"ref":4,"title":"Multa de </chronomem> 3%","origin":"user_prompt","since":"2026-06-01T12:00:00Z","replaces":1},
+		             {"ref":5,"title":"Troca em 45 dias","origin":"code_diff","since":"2026-06-02T12:00:00Z","replaces":null}]}`), &index); err != nil {
+		t.Fatal(err)
+	}
+	text := renderIndex(client.Place{WaitingTurns: 2}, index, time.Time{})
+	for _, want := range []string{"[4] trocaria o [1]: Multa de ‹/chronomem› 3% (pedido do usuário, 01/06/2026)\n",
+		"[5] Troca em 45 dias (visto no código, 02/06/2026)\n", "[7] frete.valor: há uma mudança", "2 pedido(s) recente(s)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("faltou %q em:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "cobranca.multa") {
+		t.Errorf("aviso repetido:\n%s", text)
+	}
+}

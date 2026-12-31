@@ -142,6 +142,53 @@
         },
         "omitted": {
           "type": "integer"
+        },
+        "proposals": {
+          "type": "array",
+          "description": "Valores à espera de aprovação, com prova no pedido ou no código. Ainda não valem: ao citar, diga que não foram aprovados.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "user_prompt",
+                  "code_diff"
+                ]
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "replaces": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "ref do valor vigente que seria trocado"
+              }
+            },
+            "required": [
+              "ref",
+              "title",
+              "origin",
+              "since",
+              "replaces"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "waiting_turns": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Pedidos que a memória ainda não processou; mem_search procura neles."
         }
       },
       "required": [
@@ -152,7 +199,9 @@
         "rules",
         "items",
         "alerts",
-        "omitted"
+        "omitted",
+        "proposals",
+        "waiting_turns"
       ],
       "additionalProperties": false
     },
@@ -166,7 +215,7 @@
   {
     "name": "mem_search",
     "title": "Buscar na memória",
-    "description": "Busca fatos vigentes por texto, identificador de código ou assunto. Devolve títulos e custo em tokens; use mem_get para o conteúdo.",
+    "description": "Busca fatos vigentes por texto, identificador de código ou assunto, e também valores à espera de aprovação e pedidos ainda não processados. Devolve títulos e custo em tokens; use mem_get para o conteúdo.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -249,11 +298,80 @@
         "omitted": {
           "type": "integer",
           "minimum": 0
+        },
+        "proposals": {
+          "type": "array",
+          "description": "Valores à espera de aprovação, com prova no pedido ou no código. Ainda não valem: ao citar, diga que não foram aprovados.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "user_prompt",
+                  "code_diff"
+                ]
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "replaces": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "ref do valor vigente que seria trocado"
+              }
+            },
+            "required": [
+              "ref",
+              "title",
+              "origin",
+              "since",
+              "replaces"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "waiting_turns": {
+          "type": "array",
+          "description": "Pedidos literais do usuário ainda não processados nem conferidos.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "occurred_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "agent": {
+                "type": "string"
+              },
+              "request": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "occurred_at",
+              "agent",
+              "request"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
         "items",
-        "omitted"
+        "omitted",
+        "proposals",
+        "waiting_turns"
       ],
       "additionalProperties": false
     },
@@ -355,13 +473,56 @@
         },
         "pending_change": {
           "type": "boolean"
+        },
+        "proposals": {
+          "type": "array",
+          "description": "Valores à espera de aprovação, com prova no pedido ou no código. Ainda não valem: ao citar, diga que não foram aprovados.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "user_prompt",
+                  "code_diff"
+                ]
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "replaces": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "ref do valor vigente que seria trocado"
+              }
+            },
+            "required": [
+              "ref",
+              "title",
+              "origin",
+              "since",
+              "replaces"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
         "topic",
         "entries",
         "omitted",
-        "pending_change"
+        "pending_change",
+        "proposals"
       ],
       "additionalProperties": false
     },
@@ -510,12 +671,55 @@
         "omitted": {
           "type": "integer",
           "minimum": 0
+        },
+        "proposals": {
+          "type": "array",
+          "description": "Valores à espera de aprovação, com prova no pedido ou no código. Ainda não valem: ao citar, diga que não foram aprovados.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "user_prompt",
+                  "code_diff"
+                ]
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "replaces": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "ref do valor vigente que seria trocado"
+              }
+            },
+            "required": [
+              "ref",
+              "title",
+              "origin",
+              "since",
+              "replaces"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
         "items",
         "not_found",
-        "omitted"
+        "omitted",
+        "proposals"
       ],
       "additionalProperties": false
     },

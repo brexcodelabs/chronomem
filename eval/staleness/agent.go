@@ -19,6 +19,7 @@ const (
 	maxRounds     = 8
 	maxToolOutput = 24_000
 	statusCurrent = "vigente"
+	statusReview  = "em_revisao"
 
 	agentPrompt = `Você é um agente de programação que acabou de abrir uma sessão nova neste projeto. O usuário faz uma pergunta sobre uma regra do projeto.
 Você não tem acesso ao código nesta sessão: use só o contexto recebido no início e as ferramentas de memória.

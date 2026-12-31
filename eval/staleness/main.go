@@ -329,7 +329,7 @@ func save(file string, rep report) error {
 }
 
 func summarize(out io.Writer, rep report) {
-	outcomes := []string{right, obsolete, unsure, other, ambiguous, failed}
+	outcomes := []string{right, obsolete, informed, unsure, other, ambiguous, failed}
 	count := map[string]int{}
 	groups := map[string]bool{}
 	for _, r := range rep.Results {

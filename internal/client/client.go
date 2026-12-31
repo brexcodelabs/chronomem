@@ -177,6 +177,8 @@ type Place struct {
 	SimilarTo string          `json:"similar_to"`
 	Index     *Index          `json:"index"`   // nil quando a cópia informada em Known ainda vale
 	Anchors   []WatchedAnchor `json:"anchors"` // acompanham o índice
+	// WaitingTurns vem em toda resposta, também quando o índice não mudou.
+	WaitingTurns int `json:"waiting_turns"`
 }
 
 // WatchedAnchor é um trecho de código que esta máquina confere. Mine diz que ela já viu o trecho.
@@ -223,7 +225,14 @@ type Index struct {
 		Topic string `json:"topic"`
 		Ref   int    `json:"ref"`
 	} `json:"alerts"`
-	Omitted int `json:"omitted"`
+	Omitted   int `json:"omitted"`
+	Proposals []struct {
+		Ref      int       `json:"ref"`
+		Title    string    `json:"title"`
+		Origin   string    `json:"origin"`
+		Since    time.Time `json:"since"`
+		Replaces *int      `json:"replaces"`
+	} `json:"proposals"`
 }
 
 // Known identifica a cópia do índice que está em disco.
