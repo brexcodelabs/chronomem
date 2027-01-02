@@ -38,17 +38,13 @@ Use `docker-compose.dokploy.yml` no lugar dos passos acima. O Traefik do painel 
 
 Nos outros passos deste guia, troque `app` por `chronomem-app`, `db` por `chronomem-db` e `migrate` por `chronomem-migrate`.
 
-Este Compose ainda não recebe a `review_key` nem a chave do OpenRouter: a captura funciona, e o painel de revisão e a extração ficam desligados.
+Para a cópia de segurança, use o backup do próprio Dokploy, no lugar do passo 5:
 
-Para a cópia de segurança, acrescente a `/etc/chronomem/backup.env` o nome do serviço do banco e o App Name do serviço no painel:
+1. Em S3 Destinations, cadastre um bucket fora da VPS.
+2. Na aba Backups do serviço, crie um backup PostgreSQL: serviço `chronomem-db`, banco `chronomem`, usuário `chronomem`. O horário do cron é UTC.
+3. Rode uma vez e confira o arquivo no bucket.
 
-```bash
-CHRONOMEM_DB_SERVICE=chronomem-db
-COMPOSE_PROJECT_NAME=nome-do-app-no-dokploy
-COMPOSE_FILE=docker-compose.dokploy.yml
-CHRONOMEM_VERSION=backup
-CHRONOMEM_PUBLIC_URL=https://mem.exemplo.com
-```
+Para testar a restauração sem tocar no banco real, crie um banco vazio no terminal do contêiner `chronomem-db`, escolha-o em Restore Backup, confira os dados e apague-o. A cópia não traz as permissões do papel `chronomem_app`: depois de uma restauração de verdade, publique de novo para o `chronomem-migrate` recriá-las.
 
 ## 2. Ligar uma máquina
 
