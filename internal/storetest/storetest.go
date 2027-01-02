@@ -71,7 +71,10 @@ func (f *Fixture) Turn(t testing.TB, e store.Episode) string {
 	if e.OccurredAt.IsZero() {
 		e.OccurredAt = time.Now().Add(-time.Hour + time.Duration(f.turn)*time.Minute)
 	}
-	e.DiffStat, e.Attribution = []byte("{}"), "agent"
+	if e.DiffStat == nil {
+		e.DiffStat = []byte("{}")
+	}
+	e.Attribution = "agent"
 	id, _, err := f.Store.AddEpisode(context.Background(), f.Session, f.ID, e)
 	if err != nil {
 		t.Fatal(err)

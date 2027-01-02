@@ -22,8 +22,8 @@ import (
 // estrito era o Google Vertex, que pode reter prompts sinalizados.
 var Models = []string{"openai/gpt-6-luna", "anthropic/claude-haiku-5.5"}
 
-// O raciocínio do modelo também conta neste limite; 1.500 cortaria a resposta no meio.
-const maxTokens = 4000
+// O raciocínio do modelo também conta neste limite; um CRUD novo rende perto de 20 itens.
+const maxTokens = 8000
 
 //go:embed system.md
 var SystemPrompt string
@@ -41,6 +41,7 @@ type ActiveFact struct {
 type Episode struct {
 	OccurredAt     time.Time
 	UserRequest    string
+	ChangedFiles   []string // um por linha, com a situação: inclui os que não couberam no diff
 	Diff           string
 	AssistantFinal string
 	ActiveFacts    []ActiveFact
@@ -89,7 +90,7 @@ type Extraction struct {
 }
 
 // Um texto que contenha </diff> não pode fechar o bloco e passar a falar como instrução.
-var blockTag = regexp.MustCompile(`(?i)<(/?\s*(?:data_do_turno|pedido|diff|resposta_do_agente|fatos_ativos|topicos_existentes))`)
+var blockTag = regexp.MustCompile(`(?i)<(/?\s*(?:data_do_turno|pedido|arquivos_alterados|diff|resposta_do_agente|fatos_ativos|topicos_existentes))`)
 
 func UserMessage(e Episode) string {
 	var facts strings.Builder
@@ -101,7 +102,7 @@ func UserMessage(e Episode) string {
 		fmt.Fprintf(&b, "<data_do_turno>%s</data_do_turno>\n", e.OccurredAt.Local().Format(time.DateOnly))
 	}
 	for _, block := range [][2]string{
-		{"pedido", e.UserRequest}, {"diff", e.Diff}, {"resposta_do_agente", e.AssistantFinal},
+		{"pedido", e.UserRequest}, {"arquivos_alterados", strings.Join(e.ChangedFiles, "\n")}, {"diff", e.Diff}, {"resposta_do_agente", e.AssistantFinal},
 		{"fatos_ativos", facts.String()}, {"topicos_existentes", strings.Join(e.ExistingTopics, "\n")},
 	} {
 		fmt.Fprintf(&b, "<%s>\n%s\n</%s>\n", block[0], blockTag.ReplaceAllString(block[1], "‹$1"), block[0])
@@ -163,7 +164,7 @@ const (
 	maxQuote      = 600
 	maxTitle      = 120
 	maxBody       = 4000
-	maxItems      = 12
+	maxItems      = 24
 	maxAnchors    = 3
 )
 

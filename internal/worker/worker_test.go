@@ -108,6 +108,25 @@ func TestQuarantine(t *testing.T) {
 	}
 }
 
+// O que foi construído entra junto com as regras, sem aprovação, e o modelo vê também o arquivo que não coube no diff.
+func TestConstructionIsKept(t *testing.T) {
+	f, model, w := setup(t)
+	model.answer = says(t,
+		item{"kind": "ARCHITECTURE", "topic_key": "banco.motor", "title": "Banco é Postgres", "body": "Usa Postgres.", "evidence": quote("diff", "const banco = 'postgres'")},
+		item{"kind": "FEATURE", "topic_key": "clientes.cadastro", "single_value": false, "title": "Cadastro de clientes em /clientes", "body": "Cria, lista, edita e exclui.",
+			"evidence": quote("diff", "app.get('/clientes', listar)")},
+	)
+	f.Turn(t, store.Episode{UserIntent: "crie o cadastro de clientes", Diff: "+const banco = 'postgres'\n+app.get('/clientes', listar)", AssistantFinal: "feito",
+		DiffStat: json.RawMessage(`{"files":[{"path":"api.js","status":"added","added":2,"removed":0,"diff":true},{"path":"tela.jsx","status":"added","added":900,"removed":0,"diff":false}]}`)})
+	w.step(t.Context())
+	if got := f.Text(t, summary); got != "1:active:code_diff:ARCHITECTURE 2:active:code_diff:FEATURE" {
+		t.Errorf("itens = %s", got)
+	}
+	if want := "<arquivos_alterados>\nadded api.js +2 -0\nadded tela.jsx +900 -0\n</arquivos_alterados>"; !strings.Contains(model.requests[0].User, want) {
+		t.Errorf("a lista de arquivos não foi enviada: %s", model.requests[0].User)
+	}
+}
+
 // A regra muda, a pessoa aprova, e o valor antigo sai do índice mas fica na linha do tempo.
 func TestRuleChange(t *testing.T) {
 	f, model, w := setup(t)
