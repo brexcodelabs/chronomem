@@ -18,6 +18,10 @@ services:
         }
         create /owner/db_password 999:65532 0440
         create /app/db_app_password 65532:65532 0400
+        # O backup do Dokploy roda pg_dump -h localhost como root, sem senha: o libpq a lê deste arquivo.
+        umask 077
+        printf 'localhost:5432:*:chronomem:%s\n' "$$(cat /owner/db_password)" > /owner/pgpass.tmp
+        mv /owner/pgpass.tmp /owner/pgpass
     volumes:
       - owner-secret:/owner
       - app-secret:/app
@@ -32,6 +36,7 @@ services:
       POSTGRES_DB: chronomem
       POSTGRES_USER: chronomem
       POSTGRES_PASSWORD_FILE: /run/owner/db_password
+      PGPASSFILE: /run/owner/pgpass
       POSTGRES_INITDB_ARGS: --data-checksums --auth-host=scram-sha-256
     command:
       - postgres
