@@ -30,6 +30,7 @@ const (
 	housekeeping  = time.Hour
 	pendingMaxAge = 14 * 24 * time.Hour
 	maxAttempts   = 8
+	builtAttempts = 3 // depois disso as regras entram sem o inventário: perder a segunda leitura não pode custar a primeira
 )
 
 var retryWaits = []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour}
@@ -178,7 +179,7 @@ func (w *Worker) ready(ctx context.Context) error {
 func (w *Worker) process(ctx context.Context, job *store.Job) error {
 	callCtx, cancel := context.WithTimeout(ctx, jobTimeout)
 	defer cancel()
-	out, err := w.extract(callCtx, job)
+	read, err := w.read(callCtx, job)
 	// O resultado precisa ser gravado mesmo se o servidor estiver encerrando.
 	save := context.WithoutCancel(ctx)
 	if ctx.Err() != nil && err != nil {
@@ -187,35 +188,73 @@ func (w *Worker) process(ctx context.Context, job *store.Job) error {
 	if err != nil {
 		return w.postpone(save, job, err)
 	}
-	kept, dropped := extractor.Verify(out, job.Episode)
-	var notes []string
-	if out.DiscardReason != nil {
-		notes = append(notes, *out.DiscardReason)
-	}
-	for _, reason := range dropped {
-		notes = append(notes, reason.Error())
-	}
-	if err := w.store.ApplyExtraction(save, job, kept, strings.Join(notes, "\n")); err != nil {
+	if err := w.store.ApplyExtraction(save, job, read.items, strings.Join(read.notes, "\n")); err != nil {
 		return errors.Join(err, w.postpone(save, job, err))
 	}
-	w.log.InfoContext(ctx, "episódio extraído", "episodio", job.EpisodeID, "itens", len(kept), "recusados", len(dropped))
+	w.log.InfoContext(ctx, "episódio extraído", "episodio", job.EpisodeID, "itens", len(read.items), "recusados", read.dropped)
 	return nil
 }
 
+type reading struct {
+	items   []extractor.Item
+	notes   []string
+	dropped int
+}
+
+func (r *reading) add(out extractor.Extraction, kept []extractor.Item, dropped []error) {
+	if out.DiscardReason != nil {
+		r.notes = append(r.notes, *out.DiscardReason)
+	}
+	for _, reason := range dropped {
+		r.notes = append(r.notes, reason.Error())
+	}
+	r.items = append(r.items, kept...)
+	r.dropped += len(dropped)
+}
+
+// read faz as duas leituras do turno: primeiro as regras e, se houve código, o que foi construído.
+func (w *Worker) read(ctx context.Context, job *store.Job) (reading, error) {
+	var r reading
+	request, err := extractor.Request(w.models, job.Episode)
+	if err != nil {
+		return r, err
+	}
+	out, err := w.extract(ctx, job, request)
+	if err != nil {
+		return r, err
+	}
+	kept, dropped := extractor.Verify(out, job.Episode)
+	r.add(out, kept, dropped)
+	if !job.Episode.Builds() {
+		return r, nil
+	}
+	if request, err = extractor.BuiltRequest(w.models, job.Episode, kept); err != nil {
+		return r, err
+	}
+	out, err = w.extract(ctx, job, request)
+	switch {
+	case err == nil:
+		kept, dropped = extractor.VerifyBuilt(out, job.Episode)
+		r.add(out, kept, dropped)
+	case errors.Is(err, llm.ErrUnusable) || job.Attempts >= builtAttempts:
+		r.notes = append(r.notes, "construção não lida: "+err.Error())
+	default:
+		return r, err
+	}
+	return r, nil
+}
+
 // extract tenta a lista inteira de modelos; se a resposta não servir, repete uma vez só com a reserva.
-func (w *Worker) extract(ctx context.Context, job *store.Job) (extractor.Extraction, error) {
-	out, err := w.call(ctx, job, w.models)
+func (w *Worker) extract(ctx context.Context, job *store.Job, request llm.Request) (extractor.Extraction, error) {
+	out, err := w.call(ctx, job, request)
 	if errors.Is(err, llm.ErrUnusable) && len(w.models) > 1 {
-		out, err = w.call(ctx, job, w.models[1:])
+		request.Models = w.models[1:]
+		out, err = w.call(ctx, job, request)
 	}
 	return out, err
 }
 
-func (w *Worker) call(ctx context.Context, job *store.Job, models []string) (extractor.Extraction, error) {
-	request, err := extractor.Request(models, job.Episode)
-	if err != nil {
-		return extractor.Extraction{}, err
-	}
+func (w *Worker) call(ctx context.Context, job *store.Job, request llm.Request) (extractor.Extraction, error) {
 	start := time.Now()
 	done, err := w.model.CompleteJSON(ctx, request)
 	if err == nil || errors.Is(err, llm.ErrUnusable) {

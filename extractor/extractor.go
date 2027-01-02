@@ -36,6 +36,7 @@ type ActiveFact struct {
 	TopicKey string
 	Title    string
 	Body     string
+	Kind     string
 }
 
 type Episode struct {
@@ -46,6 +47,7 @@ type Episode struct {
 	AssistantFinal string
 	ActiveFacts    []ActiveFact
 	ExistingTopics []string
+	Recorded       []string // o que a leitura das regras já tirou deste turno; só a segunda leitura usa
 }
 
 type Evidence struct {
@@ -90,7 +92,7 @@ type Extraction struct {
 }
 
 // Um texto que contenha </diff> não pode fechar o bloco e passar a falar como instrução.
-var blockTag = regexp.MustCompile(`(?i)<(/?\s*(?:data_do_turno|pedido|arquivos_alterados|diff|resposta_do_agente|fatos_ativos|topicos_existentes))`)
+var blockTag = regexp.MustCompile(`(?i)<(/?\s*(?:data_do_turno|pedido|arquivos_alterados|diff|resposta_do_agente|fatos_ativos|topicos_existentes|registrado_neste_turno))`)
 
 func UserMessage(e Episode) string {
 	var facts strings.Builder
@@ -104,7 +106,11 @@ func UserMessage(e Episode) string {
 	for _, block := range [][2]string{
 		{"pedido", e.UserRequest}, {"arquivos_alterados", strings.Join(e.ChangedFiles, "\n")}, {"diff", e.Diff}, {"resposta_do_agente", e.AssistantFinal},
 		{"fatos_ativos", facts.String()}, {"topicos_existentes", strings.Join(e.ExistingTopics, "\n")},
+		{"registrado_neste_turno", strings.Join(e.Recorded, "\n")},
 	} {
+		if block[0] == "registrado_neste_turno" && block[1] == "" {
+			continue
+		}
 		fmt.Fprintf(&b, "<%s>\n%s\n</%s>\n", block[0], blockTag.ReplaceAllString(block[1], "‹$1"), block[0])
 	}
 	return b.String()

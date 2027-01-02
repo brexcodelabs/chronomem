@@ -108,22 +108,69 @@ func TestQuarantine(t *testing.T) {
 	}
 }
 
-// O que foi construído entra junto com as regras, sem aprovação, e o modelo vê também o arquivo que não coube no diff.
+// O que foi construído entra por uma segunda leitura, sem aprovação. Ela não cria regra nem mexe em uma, e não derruba a primeira.
 func TestConstructionIsKept(t *testing.T) {
 	f, model, w := setup(t)
-	model.answer = says(t,
-		item{"kind": "ARCHITECTURE", "topic_key": "banco.motor", "title": "Banco é Postgres", "body": "Usa Postgres.", "evidence": quote("diff", "const banco = 'postgres'")},
-		item{"kind": "FEATURE", "topic_key": "clientes.cadastro", "single_value": false, "title": "Cadastro de clientes em /clientes", "body": "Cria, lista, edita e exclui.",
-			"evidence": quote("diff", "app.get('/clientes', listar)")},
+	rules := says(t, item{"title": "Multa a partir de R$ 100", "body": "Multa a partir de R$ 100."})
+	code := quote("diff", "app.get('/clientes', listar)")
+	built := says(t,
+		item{"kind": "ARCHITECTURE", "topic_key": "api.persistencia", "title": "Banco é Postgres", "body": "Usa Postgres.", "evidence": quote("diff", "const banco = 'postgres'")},
+		item{"kind": "FEATURE", "topic_key": "clientes.cadastro", "single_value": false, "title": "Cadastro de clientes em /clientes", "body": "Lista em /clientes.",
+			"evidence": append(quote("pedido", "crie o cadastro de clientes"), code...)},
+		item{"title": "Multa a partir de R$ 200", "evidence": code},
+		item{"kind": "FEATURE", "topic_key": "clientes.exporta", "title": "Exporta clientes", "evidence": quote("resposta_do_agente", "também exporta clientes")},
+		item{"kind": "FEATURE", "op": "SUPERSEDE", "target_ref": 1, "title": "Multa em /clientes", "evidence": code},
 	)
-	f.Turn(t, store.Episode{UserIntent: "crie o cadastro de clientes", Diff: "+const banco = 'postgres'\n+app.get('/clientes', listar)", AssistantFinal: "feito",
-		DiffStat: json.RawMessage(`{"files":[{"path":"api.js","status":"added","added":2,"removed":0,"diff":true},{"path":"tela.jsx","status":"added","added":900,"removed":0,"diff":false}]}`)})
+	answer := built
+	model.answer = func(r llm.Request) (string, error) {
+		if r.System == extractor.BuiltPrompt {
+			return answer(r)
+		}
+		return rules(r)
+	}
+	turn := store.Episode{UserIntent: "crie o cadastro de clientes, a multa vale a partir de 100", AssistantFinal: "feito, também exporta clientes",
+		Diff:     "+const banco = 'postgres'\n+app.get('/clientes', listar)\n" + strings.Repeat("+linha()\n", 10),
+		DiffStat: json.RawMessage(`{"files":[{"path":"api.js","status":"added","added":12,"removed":0,"diff":true},{"path":"tela.jsx","status":"added","added":900,"removed":0,"diff":false}]}`)}
+	f.Turn(t, turn)
 	w.step(t.Context())
-	if got := f.Text(t, summary); got != "1:active:code_diff:ARCHITECTURE 2:active:code_diff:FEATURE" {
+	want := "1:active:user_prompt:BUSINESS_RULE 2:active:code_diff:ARCHITECTURE 3:active:code_diff:FEATURE"
+	if got := f.Text(t, summary); got != want {
 		t.Errorf("itens = %s", got)
 	}
-	if want := "<arquivos_alterados>\nadded api.js +2 -0\nadded tela.jsx +900 -0\n</arquivos_alterados>"; !strings.Contains(model.requests[0].User, want) {
-		t.Errorf("a lista de arquivos não foi enviada: %s", model.requests[0].User)
+	if got := f.Text(t, `SELECT string_agg(coalesce(approved_by, '-'), ' ' ORDER BY ref) FROM memory_items`); got != "ditado - -" {
+		t.Errorf("o inventário entrou como palavra do usuário: %s", got)
+	}
+	second := model.requests[1].User
+	for _, part := range []string{"<arquivos_alterados>\nadded api.js +12 -0\nadded tela.jsx +900 -0\n</arquivos_alterados>", "<registrado_neste_turno>\ncobranca.multa | Multa a partir de R$ 100"} {
+		if !strings.Contains(second, part) {
+			t.Errorf("falta %q em %s", part, second)
+		}
+	}
+
+	// Com a regra já gravada, a segunda leitura também não pode apontar para ela.
+	f.Turn(t, turn)
+	w.step(t.Context())
+	if got := f.Text(t, summary); got != want {
+		t.Errorf("o segundo turno mexeu no que existia: %s", got)
+	}
+
+	// A segunda leitura inútil não perde a regra; turno sem código nem chega a fazê-la.
+	answer = func(llm.Request) (string, error) { return "isto não é JSON", nil }
+	rules = says(t, item{"topic_key": "cobranca.juros", "title": "Juros a partir de R$ 300", "body": "Juros a partir de R$ 300.", "evidence": quote("pedido", "juros a partir de 300")})
+	turn.UserIntent = "juros a partir de 300"
+	id := f.Turn(t, turn)
+	w.step(t.Context())
+	if got := f.Text(t, `SELECT state || ' ' || extraction_note FROM episodes WHERE id = $1`, id); !strings.HasPrefix(got, "extracted construção não lida") {
+		t.Errorf("nota = %s", got)
+	}
+	if got := f.Text(t, `SELECT status::text FROM memory_items WHERE title LIKE 'Juros%'`); got != "active" {
+		t.Errorf("regra com a segunda leitura perdida = %s", got)
+	}
+	before := len(model.requests)
+	f.Turn(t, store.Episode{UserIntent: "juros a partir de 300", AssistantFinal: "feito"})
+	w.step(t.Context())
+	if got := len(model.requests) - before; got != 1 {
+		t.Errorf("turno sem código fez %d leituras", got)
 	}
 }
 

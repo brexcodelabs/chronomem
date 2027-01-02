@@ -28,7 +28,7 @@ type result struct {
 	Kinds   map[string]int   `json:"tipos"`
 	Kept    []extractor.Item `json:"aceitos"`
 	Dropped []string         `json:"recusas"`
-	Discard *string          `json:"descarte"`
+	Discard []string         `json:"descarte"`
 }
 
 func main() {
@@ -46,6 +46,7 @@ func run(ctx context.Context) error {
 	answer := flag.String("resposta", "", "arquivo com a resposta final do agente (opcional)")
 	prompt := flag.String("instrucao", "", "outra instrução no lugar da embutida, para comparar")
 	keyFile := flag.String("key-file", "", "arquivo com a chave da API do Claude")
+	single := flag.Bool("so-regras", false, "faz só a primeira leitura, como antes de existir a segunda")
 	rounds := flag.Int("n", 1, "quantas vezes extrair")
 	flag.Parse()
 	if *folder == "" || *request == "" || *keyFile == "" || *rounds < 1 {
@@ -59,23 +60,20 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	call, err := extractor.Request([]string{llm.ClaudeModel}, episode)
-	if err != nil {
-		return err
-	}
+	rulesPrompt := extractor.SystemPrompt
 	if *prompt != "" {
 		text, err := os.ReadFile(*prompt)
 		if err != nil {
 			return err
 		}
-		call.System = string(text)
+		rulesPrompt = string(text)
 	}
 	api := llm.NewClaude(strings.TrimSpace(string(key)))
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	for round := range *rounds {
-		out, err := extract(ctx, api, call, episode)
+		out, err := extract(ctx, api, rulesPrompt, *single, episode)
 		if err != nil {
 			return fmt.Errorf("rodada %d: %w", round+1, err)
 		}
@@ -87,26 +85,56 @@ func run(ctx context.Context) error {
 	return nil
 }
 
-func extract(ctx context.Context, api *llm.Claude, call llm.Request, episode extractor.Episode) (result, error) {
+func extract(ctx context.Context, api *llm.Claude, rulesPrompt string, single bool, episode extractor.Episode) (result, error) {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 	defer cancel()
-	done, err := api.CompleteJSON(ctx, call)
+	out := result{Kinds: map[string]int{}, Kept: []extractor.Item{}, Dropped: []string{}}
+	request, err := extractor.Request([]string{llm.ClaudeModel}, episode)
 	if err != nil {
-		return result{}, err
+		return out, err
 	}
-	raw, err := extractor.Decode(done.Content)
+	request.System = rulesPrompt
+	raw, err := out.call(ctx, api, request)
 	if err != nil {
-		return result{}, err
+		return out, err
 	}
 	kept, dropped := extractor.Verify(raw, episode)
-	out := result{Cost: done.CostUSD, Output: done.OutputTokens, Kinds: map[string]int{}, Kept: kept, Dropped: []string{}, Discard: raw.DiscardReason}
-	for _, item := range kept {
-		out.Kinds[item.Kind]++
+	out.add(raw, kept, dropped)
+	if single || !episode.Builds() {
+		return out, nil
 	}
-	for _, reason := range dropped {
-		out.Dropped = append(out.Dropped, reason.Error())
+	if request, err = extractor.BuiltRequest([]string{llm.ClaudeModel}, episode, kept); err != nil {
+		return out, err
 	}
+	if raw, err = out.call(ctx, api, request); err != nil {
+		return out, err
+	}
+	kept, dropped = extractor.VerifyBuilt(raw, episode)
+	out.add(raw, kept, dropped)
 	return out, nil
+}
+
+func (r *result) call(ctx context.Context, api *llm.Claude, request llm.Request) (extractor.Extraction, error) {
+	done, err := api.CompleteJSON(ctx, request)
+	r.Cost += done.CostUSD
+	r.Output += done.OutputTokens
+	if err != nil {
+		return extractor.Extraction{}, err
+	}
+	return extractor.Decode(done.Content)
+}
+
+func (r *result) add(raw extractor.Extraction, kept []extractor.Item, dropped []error) {
+	if raw.DiscardReason != nil {
+		r.Discard = append(r.Discard, *raw.DiscardReason)
+	}
+	for _, item := range kept {
+		r.Kinds[item.Kind]++
+	}
+	r.Kept = append(r.Kept, kept...)
+	for _, reason := range dropped {
+		r.Dropped = append(r.Dropped, reason.Error())
+	}
 }
 
 // load monta o turno como o hook faria se a pasta estivesse vazia antes do pedido.

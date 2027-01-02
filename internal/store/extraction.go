@@ -79,7 +79,7 @@ func (s *Store) ClaimEpisode(ctx context.Context) (*Job, error) {
 // loadFacts põe primeiro os fatos que a busca liga ao pedido; depois as regras e o que é mais novo.
 func (s *Store) loadFacts(ctx context.Context, j *Job) error {
 	rows, err := s.pool.Query(ctx, `
-		SELECT m.ref, t.key, m.title, m.body
+		SELECT m.ref, t.key, m.title, m.body, m.kind::text
 		  FROM memory_items m JOIN topics t ON t.id = m.topic_id
 		  LEFT JOIN mem_search($1, $3, p_module => $2, p_limit => 25) WITH ORDINALITY
 		       AS f(ref, title, kind, origin, needs_review, token_cost, valid_from, score, found_by, n) ON f.ref = m.ref
