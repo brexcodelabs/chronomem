@@ -103,13 +103,14 @@ func extract(ctx context.Context, api *llm.Claude, rulesPrompt string, single bo
 	if single || !episode.Builds() {
 		return out, nil
 	}
-	if request, err = extractor.BuiltRequest([]string{llm.ClaudeModel}, episode, kept); err != nil {
+	recorded := episode.Record(kept)
+	if request, err = extractor.BuiltRequest([]string{llm.ClaudeModel}, recorded); err != nil {
 		return out, err
 	}
 	if raw, err = out.call(ctx, api, request); err != nil {
 		return out, err
 	}
-	kept, dropped = extractor.VerifyBuilt(raw, episode)
+	kept, dropped = extractor.VerifyBuilt(raw, recorded)
 	out.add(raw, kept, dropped)
 	return out, nil
 }

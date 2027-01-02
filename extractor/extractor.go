@@ -48,6 +48,7 @@ type Episode struct {
 	ActiveFacts    []ActiveFact
 	ExistingTopics []string
 	Recorded       []string // o que a leitura das regras já tirou deste turno; só a segunda leitura usa
+	Rules          []string // os títulos das regras entre eles
 }
 
 type Evidence struct {
@@ -189,6 +190,22 @@ func cleanTopic(key string) string {
 	return strings.Trim(topicEdges.ReplaceAllString(key, "."), "-.")
 }
 
+// withoutValue tira da chave o número do valor: "paginacao-20-itens" continuaria com esse nome depois de a regra virar 50.
+func withoutValue(key string) string {
+	parts := strings.Split(key, ".")
+	for i, part := range parts {
+		words := slices.DeleteFunc(strings.Split(part, "-"), func(w string) bool {
+			_, err := strconv.Atoi(w)
+			n, spoken := units[w]
+			return err == nil || (spoken && n != "1")
+		})
+		if len(words) > 0 {
+			parts[i] = strings.Join(words, "-")
+		}
+	}
+	return strings.Join(parts, ".")
+}
+
 // Verify confere cada item contra o episódio e contra os limites do banco. O que não se sustenta sai, com o motivo;
 // o resto da resposta continua valendo.
 func Verify(raw Extraction, e Episode) (kept []Item, dropped []error) {
@@ -211,7 +228,9 @@ func (it Item) verify(e Episode) (Item, error) {
 	if it.Confidence < minConfidence || it.Confidence > 1 {
 		return Item{}, fmt.Errorf("confiança %.2f", it.Confidence)
 	}
-	it.TopicKey = cleanTopic(it.TopicKey)
+	if it.TopicKey = cleanTopic(it.TopicKey); !slices.Contains(e.ExistingTopics, it.TopicKey) {
+		it.TopicKey = withoutValue(it.TopicKey)
+	}
 	it.Title, it.Body = collapse(withoutNUL(it.Title)), strings.TrimSpace(withoutNUL(it.Body))
 	if !topicFormat.MatchString(it.TopicKey) {
 		return Item{}, fmt.Errorf("topic_key inválido: %q", it.TopicKey)

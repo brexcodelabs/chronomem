@@ -3,6 +3,7 @@ package extractor
 import (
 	_ "embed"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -28,25 +29,37 @@ func (e Episode) Builds() bool {
 	return added >= minBuiltLines
 }
 
-// BuiltRequest pede o que foi construído. recorded são os itens que a leitura das regras já tirou deste turno.
-func BuiltRequest(models []string, e Episode, recorded []Item) (llm.Request, error) {
-	for _, it := range recorded {
-		e.Recorded = append(e.Recorded, it.TopicKey+" | "+it.Title+" | "+it.Body)
-	}
+// BuiltRequest pede o que foi construído. O episódio precisa ter passado por Record.
+func BuiltRequest(models []string, e Episode) (llm.Request, error) {
 	request, err := Request(models, e)
 	request.System = BuiltPrompt
 	return request, err
+}
+
+// Record devolve o episódio com o que a leitura das regras já tirou dele.
+func (e Episode) Record(items []Item) Episode {
+	for _, it := range items {
+		e.Recorded = append(e.Recorded, it.TopicKey+" | "+it.Title+" | "+it.Body)
+		if it.Kind == "BUSINESS_RULE" {
+			e.Rules = append(e.Rules, it.Title)
+		}
+	}
+	return e
 }
 
 // VerifyBuilt confere a segunda leitura. Só fica o que o código mostra: a palavra do usuário sai da prova, senão um resumo do modelo
 // entraria como regra ditada.
 func VerifyBuilt(raw Extraction, e Episode) (kept []Item, dropped []error) {
 	checked, dropped := Verify(raw, e)
+	rules := e.ruleNumbers()
 	for _, it := range checked {
+		it.Body = withoutRuleValues(it.Body, rules)
 		it.Evidence = slices.DeleteFunc(it.Evidence, func(ev Evidence) bool { return ev.Source != SourceDiff })
 		switch {
 		case it.Kind == "BUSINESS_RULE":
 			dropped = append(dropped, fmt.Errorf("construção: %q é regra de negócio", it.Title))
+		case it.Body == "":
+			dropped = append(dropped, fmt.Errorf("construção: %q só repete valor de regra", it.Title))
 		case it.Doubtful:
 			dropped = append(dropped, fmt.Errorf("construção: %q troca um item que não existe", it.Title))
 		case it.TargetRef != nil && slices.ContainsFunc(e.ActiveFacts, func(f ActiveFact) bool { return f.Ref == *it.TargetRef && f.Kind == "BUSINESS_RULE" }):
@@ -58,4 +71,29 @@ func VerifyBuilt(raw Extraction, e Episode) (kept []Item, dropped []error) {
 		}
 	}
 	return kept, dropped
+}
+
+// ruleNumbers junta os números das regras que já valem e das que saíram deste turno.
+func (e Episode) ruleNumbers() map[string]bool {
+	out := map[string]bool{}
+	for _, f := range e.ActiveFacts {
+		if f.Kind == "BUSINESS_RULE" {
+			maps.Copy(out, numberSet(f.Title))
+		}
+	}
+	for _, r := range e.Rules {
+		maps.Copy(out, numberSet(r))
+	}
+	return out
+}
+
+// withoutRuleValues tira as frases que repetem o valor de uma regra: quando ela mudasse, o inventário diria o valor velho.
+func withoutRuleValues(body string, rules map[string]bool) string {
+	var kept []string
+	for _, sentence := range sentences(body) {
+		if !shares(numberSet(sentence), rules) {
+			kept = append(kept, sentence)
+		}
+	}
+	return strings.Join(kept, " ")
 }

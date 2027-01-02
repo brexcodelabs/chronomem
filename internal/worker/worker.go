@@ -228,13 +228,14 @@ func (w *Worker) read(ctx context.Context, job *store.Job) (reading, error) {
 	if !job.Episode.Builds() {
 		return r, nil
 	}
-	if request, err = extractor.BuiltRequest(w.models, job.Episode, kept); err != nil {
+	recorded := job.Episode.Record(kept)
+	if request, err = extractor.BuiltRequest(w.models, recorded); err != nil {
 		return r, err
 	}
 	out, err = w.extract(ctx, job, request)
 	switch {
 	case err == nil:
-		kept, dropped = extractor.VerifyBuilt(out, job.Episode)
+		kept, dropped = extractor.VerifyBuilt(out, recorded)
 		r.add(out, kept, dropped)
 	case errors.Is(err, llm.ErrUnusable) || job.Attempts >= builtAttempts:
 		r.notes = append(r.notes, "construção não lida: "+err.Error())

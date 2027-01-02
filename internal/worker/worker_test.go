@@ -117,6 +117,7 @@ func TestConstructionIsKept(t *testing.T) {
 		item{"kind": "ARCHITECTURE", "topic_key": "api.persistencia", "title": "Banco é Postgres", "body": "Usa Postgres.", "evidence": quote("diff", "const banco = 'postgres'")},
 		item{"kind": "FEATURE", "topic_key": "clientes.cadastro", "single_value": false, "title": "Cadastro de clientes em /clientes", "body": "Lista em /clientes.",
 			"evidence": append(quote("pedido", "crie o cadastro de clientes"), code...)},
+		item{"kind": "FEATURE", "topic_key": "clientes.cadastro-tela", "single_value": false, "title": "Tela de clientes", "body": "Mostra a lista.", "evidence": code},
 		item{"title": "Multa a partir de R$ 200", "evidence": code},
 		item{"kind": "FEATURE", "topic_key": "clientes.exporta", "title": "Exporta clientes", "evidence": quote("resposta_do_agente", "também exporta clientes")},
 		item{"kind": "FEATURE", "op": "SUPERSEDE", "target_ref": 1, "title": "Multa em /clientes", "evidence": code},
@@ -133,11 +134,11 @@ func TestConstructionIsKept(t *testing.T) {
 		DiffStat: json.RawMessage(`{"files":[{"path":"api.js","status":"added","added":12,"removed":0,"diff":true},{"path":"tela.jsx","status":"added","added":900,"removed":0,"diff":false}]}`)}
 	f.Turn(t, turn)
 	w.step(t.Context())
-	want := "1:active:user_prompt:BUSINESS_RULE 2:active:code_diff:ARCHITECTURE 3:active:code_diff:FEATURE"
+	want := "1:active:user_prompt:BUSINESS_RULE 2:active:code_diff:ARCHITECTURE 3:active:code_diff:FEATURE 4:active:code_diff:FEATURE"
 	if got := f.Text(t, summary); got != want {
 		t.Errorf("itens = %s", got)
 	}
-	if got := f.Text(t, `SELECT string_agg(coalesce(approved_by, '-'), ' ' ORDER BY ref) FROM memory_items`); got != "ditado - -" {
+	if got := f.Text(t, `SELECT string_agg(coalesce(approved_by, '-'), ' ' ORDER BY ref) FROM memory_items`); got != "ditado - - -" {
 		t.Errorf("o inventário entrou como palavra do usuário: %s", got)
 	}
 	second := model.requests[1].User
