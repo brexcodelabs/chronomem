@@ -254,6 +254,38 @@ func TestTwoAgentsInSameFolder(t *testing.T) {
 	}
 }
 
+// Os campos são os que o Codex 0.179.0 envia: a conversa efêmera chega com transcript_path nulo.
+func TestCodexPredictionIsNotARequest(t *testing.T) {
+	const prediction = "Predict the human user's next message in their own words, under 20 words. Never mimic automatic notifications."
+	m := newMachine(t)
+	m.write("a.ts", "um()\n")
+	turn := func(session, prompt string, transcript any) {
+		in := map[string]any{"session_id": session, "turn_id": "t-" + session, "cwd": m.work, "transcript_path": transcript}
+		in["prompt"] = prompt
+		m.hook("codex", "prompt", in)
+		delete(in, "prompt")
+		in["last_assistant_message"] = "resposta"
+		m.hook("codex", "turn-end", in)
+	}
+	open := map[string]any{"session_id": "real", "turn_id": "t1", "cwd": m.work, "transcript_path": "/s/real.jsonl", "prompt": "a multa agora é 5%"}
+	m.hook("codex", "prompt", open)
+	turn("previsao", prediction, nil)
+	m.hook("codex", "turn-end", open)
+	if got := m.received(1)[0]; got.UserIntent != "a multa agora é 5%" || got.Attribution != "agent" {
+		t.Errorf("episódio = %q, %s", got.UserIntent, got.Attribution)
+	}
+	log, err := os.ReadFile(filepath.Join(m.env["XDG_STATE_HOME"], "chronomem", "hook.log"))
+	if err != nil || strings.Contains(string(log), `"level":"ERROR"`) {
+		t.Errorf("registro = %s, %v", log, err)
+	}
+	turn("efemera", "o prazo agora é 10 dias", nil)
+	turn("colado", prediction, "/s/colado.jsonl")
+	all := m.received(3)
+	if all[1].UserIntent != "o prazo agora é 10 dias" || all[2].UserIntent != prediction {
+		t.Errorf("pedidos reais = %q, %q", all[1].UserIntent, all[2].UserIntent)
+	}
+}
+
 func TestAntigravity(t *testing.T) {
 	m := newMachine(t)
 	m.write("a.ts", "um()\n")

@@ -12,6 +12,9 @@ import (
 const (
 	maxPayload     = 16 << 20
 	transcriptTail = 1 << 20
+
+	// predictionPrompt abre o texto que o app do Codex manda ao modelo para sugerir a próxima mensagem do usuário.
+	predictionPrompt = "Predict the human user"
 )
 
 // Event é o que os três agentes têm em comum.
@@ -28,6 +31,10 @@ type Event struct {
 	Subagent bool
 	// Waiting diz que o Antigravity parou, mas volta sozinho ao mesmo pedido quando um subagente ou comando em segundo plano acabar.
 	Waiting bool
+	// Ephemeral diz que o Codex não guarda a conversa. Vale para as internas dele, mas também para as que o usuário abre assim.
+	Ephemeral bool
+	// Internal marca o pedido que o próprio Codex escreveu, em uma cópia efêmera da conversa do usuário.
+	Internal bool
 }
 
 type payload struct {
@@ -38,6 +45,7 @@ type payload struct {
 	Source               string `json:"source"`
 	Prompt               string `json:"prompt"`
 	LastAssistantMessage string `json:"last_assistant_message"`
+	Transcript           string `json:"transcript_path"` // nulo na conversa efêmera do Codex
 
 	ConversationID   string   `json:"conversationId"` // daqui para baixo, Antigravity
 	RootConversation string   `json:"rootConversationId"`
@@ -61,6 +69,11 @@ func parseEvent(agent, kind string, in io.Reader) (Event, error) {
 		return Event{}, fmt.Errorf("entrada do hook: %w", err)
 	}
 	ev := Event{Session: p.SessionID, TurnID: p.PromptID + p.TurnID, Prompt: p.Prompt, Final: p.LastAssistantMessage, Source: p.Source, Cwd: p.Cwd}
+	if agent == "codex" {
+		ev.Ephemeral = p.Transcript == ""
+		// Só o texto descartaria quem o colasse em uma conversa normal; só a conversa efêmera descartaria pedidos reais.
+		ev.Internal = ev.Ephemeral && strings.HasPrefix(strings.TrimSpace(p.Prompt), predictionPrompt)
+	}
 	if agent == "antigravity" {
 		ev = Event{Session: p.ConversationID, Prompt: userRequest(p.LastUserInput), Cwd: p.Cwd, Invocation: p.InvocationNum,
 			Subagent: p.RootConversation != "" && p.RootConversation != p.ConversationID,
