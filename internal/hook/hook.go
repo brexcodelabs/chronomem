@@ -112,6 +112,9 @@ func Run(ctx context.Context, agent, kind string, getenv func(string) string, in
 		if err != nil {
 			return "", err
 		}
+		if ev.Internal {
+			return "", nil
+		}
 		if ev.Subagent {
 			if kind != "session-start" {
 				return "", nil
@@ -490,6 +493,9 @@ func (r *Runner) turnEnd(ctx context.Context, agent string, ev Event) (string, e
 	turn, err := readJSON[Turn](r.turnFile(agent, ev.Session, ".json"))
 	if err != nil {
 		return "", err
+	}
+	if turn == nil && ev.Ephemeral {
+		return "", nil // fim de um pedido interno: este evento não traz o texto que o identificaria
 	}
 	if turn == nil {
 		return "", errors.New("fim de turno sem pedido registrado; o hook de pedido está instalado?")
