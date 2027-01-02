@@ -52,7 +52,19 @@ CHRONOMEM_PUBLIC_URL=https://mem.exemplo.com
 
 ## 2. Ligar uma máquina
 
-Na VPS, um token por máquina e agente. Ele aparece uma vez só:
+No painel, abra **Conexões** e **Gerar código**: cada código vale para um agente em uma máquina. Na máquina, entre na pasta do projeto e cole o comando que o painel mostra:
+
+```bash
+curl -fsSL https://mem.exemplo.com/ligar.sh | bash -s -- claude-code CODIGO
+```
+
+Ele baixa o programa do próprio servidor, grava o código e liga a pasta: hooks, servidor MCP e instrução do agente. Atende Claude Code e Codex em Linux do mesmo tipo do servidor. Para outra pasta, rode o mesmo comando sem o código.
+
+O painel mostra o código de novo quando você pedir. No banco ele fica cifrado com uma chave derivada da `review_key`: trocar a `review_key` não derruba as conexões, mas os códigos antigos deixam de aparecer.
+
+### À mão
+
+Sem o painel, crie o token na VPS. Ele aparece uma vez só:
 
 ```bash
 docker compose exec app /chronomem token create --machine notebook --agent claude-code
@@ -118,7 +130,7 @@ Com as duas variáveis preenchidas, o servidor não sobe. No Dokploy, `dokploy-c
 
 Acima de US$ 0,50 em 24 horas, a extração para e avisa no painel.
 
-As propostas ficam em `https://mem.exemplo.com/review`, com senha e código do celular. A sessão dura 30 dias em cada navegador, mesmo com atualização do servidor. Criar outra `review_key` encerra todas.
+As propostas ficam em `https://mem.exemplo.com/painel/`, em **Para decidir**, com senha e código do celular. A sessão dura 30 dias em cada navegador, mesmo com atualização do servidor. Criar outra `review_key` encerra todas.
 
 | Proposta | O que acontece |
 |---|---|

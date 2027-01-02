@@ -105,7 +105,7 @@ func (s *Store) Authenticate(ctx context.Context, token string) (Identity, error
 	var stale bool
 	err := s.pool.QueryRow(ctx, `
 		SELECT t.id::text, m.id::text, m.label, t.agent::text, t.scope::text, t.expires_at,
-		       coalesce(t.last_used_at < now() - interval '1 hour', true)
+		       coalesce(t.last_used_at < now() - interval '1 minute', true)
 		  FROM api_tokens t JOIN machines m ON m.id = t.machine_id
 		 WHERE t.token_sha256 = $1 AND t.revoked_at IS NULL AND m.revoked_at IS NULL AND t.expires_at > now()`, sum[:]).
 		Scan(&id.TokenID, &id.MachineID, &id.Machine, &id.Agent, &id.Scope, &id.ExpiresAt, &stale)
@@ -123,14 +123,36 @@ func (s *Store) Authenticate(ctx context.Context, token string) (Identity, error
 	return id, nil
 }
 
+// Sealer cifra o código para o painel mostrar de novo. Recebe o código e o SHA-256 dele.
+type Sealer func(token string, sum []byte) ([]byte, error)
+
+type NewToken struct {
+	ID        string
+	Token     string
+	ExpiresAt time.Time
+}
+
 // CreateToken devolve o token em claro uma única vez; o banco guarda só o SHA-256.
 // Com rotate, revoga o token ativo da mesma máquina e agente.
 func (s *Store) CreateToken(ctx context.Context, machine, agent string, rotate bool) (token string, expires time.Time, err error) {
+	issued, err := s.IssueToken(ctx, machine, agent, rotate, nil)
+	return issued.Token, issued.ExpiresAt, err
+}
+
+// IssueToken é o CreateToken que também guarda o código cifrado, quando seal existe.
+func (s *Store) IssueToken(ctx context.Context, machine, agent string, rotate bool, seal Sealer) (NewToken, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	token = tokenPrefix + randomText(32)
-	sum := sha256.Sum256([]byte(token))
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	out := NewToken{Token: tokenPrefix + randomText(32)}
+	sum := sha256.Sum256([]byte(out.Token))
+	var sealed []byte
+	if seal != nil {
+		var err error
+		if sealed, err = seal(out.Token, sum[:]); err != nil {
+			return NewToken{}, fmt.Errorf("cifrar código: %w", err)
+		}
+	}
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var machineID string
 		var revoked bool
 		// O UPDATE sem efeito trava a linha: duas criações simultâneas não passam juntas pela conferência abaixo.
@@ -140,10 +162,10 @@ func (s *Store) CreateToken(ctx context.Context, machine, agent string, rotate b
 			return fmt.Errorf("registrar máquina: %w", err)
 		}
 		if revoked {
-			return fmt.Errorf("a máquina %q foi revogada; use outro nome", machine)
+			return &InputError{fmt.Sprintf("a máquina %q foi revogada; use outro nome", machine)}
 		}
 		if rotate {
-			if _, err := tx.Exec(ctx, `UPDATE api_tokens SET revoked_at = now()
+			if _, err := tx.Exec(ctx, `UPDATE api_tokens SET revoked_at = now(), token_sealed = NULL
 				WHERE machine_id = $1 AND agent = $2::agent_kind AND revoked_at IS NULL`, machineID, agent); err != nil {
 				return fmt.Errorf("revogar token anterior: %w", err)
 			}
@@ -157,16 +179,16 @@ func (s *Store) CreateToken(ctx context.Context, machine, agent string, rotate b
 				return ErrActiveToken
 			}
 		}
-		if err := tx.QueryRow(ctx, `INSERT INTO api_tokens (machine_id, agent, token_sha256)
-			VALUES ($1, $2::agent_kind, $3) RETURNING expires_at`, machineID, agent, sum[:]).Scan(&expires); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO api_tokens (machine_id, agent, token_sha256, token_sealed)
+			VALUES ($1, $2::agent_kind, $3, $4) RETURNING id::text, expires_at`, machineID, agent, sum[:], sealed).Scan(&out.ID, &out.ExpiresAt); err != nil {
 			return fmt.Errorf("gravar token: %w", err)
 		}
 		return nil
 	})
 	if err != nil {
-		return "", time.Time{}, err
+		return NewToken{}, err
 	}
-	return token, expires, nil
+	return out, nil
 }
 
 type TokenRow struct {
@@ -200,7 +222,7 @@ func (s *Store) ListTokens(ctx context.Context) ([]TokenRow, error) {
 func (s *Store) RevokeToken(ctx context.Context, id string) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	tag, err := s.pool.Exec(ctx, `UPDATE api_tokens SET revoked_at = now() WHERE id::text = $1 AND revoked_at IS NULL`, id)
+	tag, err := s.pool.Exec(ctx, `UPDATE api_tokens SET revoked_at = now(), token_sealed = NULL WHERE id::text = $1 AND revoked_at IS NULL`, id)
 	if err != nil {
 		return fmt.Errorf("revogar token: %w", err)
 	}

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/brexcodelabs/chronomem/extractor"
@@ -82,13 +83,24 @@ type browser struct {
 	url string
 }
 
-func (b browser) post(t *testing.T, route string, form url.Values, origin string) (int, string) {
+const api = Home + "api/"
+
+func (b browser) get(t *testing.T, route string) (int, string) {
 	t.Helper()
-	req, err := http.NewRequest(http.MethodPost, b.url+route, strings.NewReader(form.Encode()))
+	req, err := http.NewRequest(http.MethodGet, b.url+route, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return b.do(t, req)
+}
+
+func (b browser) post(t *testing.T, route, body, origin string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, b.url+api+route, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", origin)
 	return b.do(t, req)
 }
@@ -107,13 +119,25 @@ func (b browser) do(t *testing.T, req *http.Request) (int, string) {
 	return res.StatusCode, string(body)
 }
 
+func loginBody(k *Key) string {
+	return fmt.Sprintf(`{"password":%q,"code":%q}`, password, k.code(uint64(time.Now().Unix())/totpStep))
+}
+
+func (b browser) login(t *testing.T, k *Key) {
+	t.Helper()
+	if code, body := b.post(t, "login", loginBody(k), b.url); code != http.StatusNoContent {
+		t.Fatalf("entrar = %d %s", code, body)
+	}
+}
+
 func openPanel(t *testing.T) (*storetest.Fixture, *Key, browser) {
 	t.Helper()
 	f, k := storetest.Open(t), newKey(t)
 	srv := httptest.NewUnstartedServer(nil)
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	h, err := New(f.Store, k, srv.URL, func() string { return "" }, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	site := fstest.MapFS{"index.html": {Data: []byte("<title>painel</title>")}, "assets/app-1.js": {Data: []byte("1")}}
+	h, err := New(f.Store, k, srv.URL, site, func() string { return "" }, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,60 +170,158 @@ func TestPanel(t *testing.T) {
 	status := func() string {
 		return f.Text(t, `SELECT status || ' ' || coalesce(approved_by, '-') FROM memory_items WHERE id = $1`, id)
 	}
-	approve := "/review/items/" + id + "/approve"
+	approve := "items/" + id + "/approve"
 
-	if code, _ := b.post(t, approve, nil, b.url); code != http.StatusForbidden || status() != "pending_approval -" {
+	if code, _ := b.post(t, approve, "{}", b.url); code != http.StatusUnauthorized || status() != "pending_approval -" {
 		t.Fatalf("aprovou sem entrar: %d %s", code, status())
 	}
-	req, _ := http.NewRequest(http.MethodPost, b.url+approve, nil)
+	req, _ := http.NewRequest(http.MethodGet, b.url+api+"decisions", nil)
 	req.Header.Set("Authorization", "Bearer cmk_"+strings.Repeat("a", 52))
-	if code, _ := b.do(t, req); code != http.StatusForbidden {
+	if code, _ := b.do(t, req); code != http.StatusUnauthorized {
 		t.Errorf("token de agente = %d", code)
 	}
-	req, _ = http.NewRequest(http.MethodGet, b.url+"/review", nil)
-	if _, body := b.do(t, req); strings.Contains(body, "Multa") {
-		t.Error("a lista apareceu sem entrar")
+	for _, route := range []string{"overview", "connections", "connections/" + id + "/code", "projects", "memory", "decisions"} {
+		if code, body := b.get(t, api+route); code != http.StatusUnauthorized || strings.Contains(body, "Multa") {
+			t.Errorf("%s sem entrar = %d %s", route, code, body)
+		}
 	}
 
-	login := url.Values{"password": {password}, "code": {k.code(uint64(time.Now().Unix()) / totpStep)}}
-	if code, _ := b.post(t, "/review/login", login, "https://golpe.example"); code != http.StatusForbidden {
-		t.Errorf("formulário de outro site = %d", code)
+	if code, _ := b.post(t, "login", loginBody(k), "https://golpe.example"); code != http.StatusForbidden {
+		t.Errorf("entrada por outro site = %d", code)
 	}
-	code, body := b.post(t, "/review/login", login, b.url)
-	if code != http.StatusOK || !strings.Contains(body, "Multa de 2%") || !strings.Contains(body, "a multa vale a partir de 100") {
-		t.Fatalf("entrar = %d\n%s", code, body)
+	b.login(t, k)
+	if _, body := b.get(t, api+"session"); !strings.Contains(body, "true") {
+		t.Errorf("sessão = %s", body)
 	}
-	if strings.Contains(body, "<script>") {
-		t.Error("texto da memória virou HTML")
+	for _, route := range []string{"overview", "connections", "projects", "memory", "decisions"} {
+		if code, body := b.get(t, api+route); code != http.StatusOK || strings.Contains(body, ":null") && route == "projects" {
+			t.Errorf("%s = %d %s", route, code, body)
+		}
 	}
-	if code, _ := b.post(t, approve, nil, "https://golpe.example"); code != http.StatusForbidden || status() != "pending_approval -" {
+	if _, body := b.get(t, api+"decisions"); !strings.Contains(body, "Multa de 2%") || !strings.Contains(body, "a multa vale a partir de 100") || strings.Contains(body, "<script>") {
+		t.Errorf("propostas = %s", body)
+	}
+	if code, _ := b.post(t, approve, "{}", "https://golpe.example"); code != http.StatusForbidden || status() != "pending_approval -" {
 		t.Errorf("outro site aprovou: %d", code)
 	}
-	if _, body := b.post(t, approve, url.Values{"valid_from": {"ontem"}, "proposed_from": {"2026-01-01"}}, b.url); !strings.Contains(body, "Data inválida") {
+	if code, body := b.post(t, approve, `{"valid_from":"ontem"}`, b.url); code != http.StatusUnprocessableEntity || !strings.Contains(body, "Data inválida") {
 		t.Error("data inválida aceita")
 	}
-	if _, body := b.post(t, approve, url.Values{"valid_from": {"2026-03-05"}, "proposed_from": {"2026-01-01"}}, b.url); !strings.Contains(body, "Proposta aprovada") {
-		t.Error("sem aviso de aprovação")
+	if code, _ := b.post(t, approve, `{"valid_from":"2026-03-05"}`, b.url); code != http.StatusNoContent {
+		t.Errorf("aprovar = %d", code)
 	}
 	want := fmt.Sprintf("active %d", time.Date(2026, 3, 5, 0, 0, 0, 0, time.Local).Unix())
 	if got := f.Text(t, `SELECT status || ' ' || extract(epoch FROM lower(valid_during))::bigint FROM memory_items WHERE id = $1`, id); got != want {
 		t.Errorf("aprovado = %s", got)
 	}
-	if _, body := b.post(t, approve, nil, b.url); !strings.Contains(body, "já tinha sido decidido") {
+	if code, body := b.post(t, approve, "{}", b.url); code != http.StatusConflict || !strings.Contains(body, "já tinha sido decidido") {
 		t.Error("segunda aprovação sem aviso")
 	}
-	if _, body := b.post(t, "/review/items/"+id+"/retract", nil, b.url); !strings.Contains(body, "Item retirado") {
-		t.Error("não retirou")
+	if _, body := b.get(t, api+"projects"); !strings.Contains(body, `"memories":1,"pending":0,"turns":1`) || !strings.Contains(body, `"path":"/work/loja"`) {
+		t.Errorf("projetos = %s", body)
+	}
+	if code, _ := b.post(t, "items/"+id+"/retract", "", b.url); code != http.StatusNoContent {
+		t.Errorf("retirar = %d", code)
 	}
 	if got := f.Text(t, `SELECT string_agg(status || ':' || upper_inf(recorded_during), ' ' ORDER BY lower(recorded_during)) FROM memory_items`); got != "active:false retracted:true" {
 		t.Errorf("depois de retirar = %s", got)
 	}
-	if code, _ := b.post(t, "/review/items/nao-e-uuid/reject", nil, b.url); code != http.StatusOK {
+	if code, _ := b.post(t, "items/nao-e-uuid/reject", "", b.url); code != http.StatusConflict {
 		t.Errorf("id inválido = %d", code)
 	}
-	b.post(t, "/review/logout", nil, b.url)
-	if code, _ := b.post(t, approve, nil, b.url); code != http.StatusForbidden {
+	b.post(t, "logout", "", b.url)
+	if code, _ := b.post(t, approve, "{}", b.url); code != http.StatusUnauthorized {
 		t.Errorf("depois de sair = %d", code)
+	}
+}
+
+func TestInterfaceFiles(t *testing.T) {
+	_, _, b := openPanel(t)
+	for route, want := range map[string]int{"/painel/": 200, "/painel/conexoes": 200, "/review": 200, "/painel/assets/app-1.js": 200,
+		"/painel/assets/nada.js": 404, "/painel/api/nada": 404} {
+		if code, body := b.get(t, route); code != want || (want == 200 && !strings.Contains(route, "assets") && !strings.Contains(body, "painel")) {
+			t.Errorf("%s = %d %s", route, code, body)
+		}
+	}
+}
+
+func TestConnectionCodes(t *testing.T) {
+	f, k, b := openPanel(t)
+	connect := `{"machine":"  PC do  João ","agent":"claude_code"}`
+	if code, _ := b.post(t, "connections", connect, b.url); code != http.StatusUnauthorized {
+		t.Fatalf("gerou código sem entrar: %d", code)
+	}
+	b.login(t, k)
+	if code, _ := b.post(t, "connections", connect, "https://golpe.example"); code != http.StatusForbidden {
+		t.Errorf("outro site gerou código: %d", code)
+	}
+	issue := func(route, body string) codeResponse {
+		t.Helper()
+		var out codeResponse
+		if code, raw := b.post(t, route, body, b.url); code != http.StatusOK || json.Unmarshal([]byte(raw), &out) != nil {
+			t.Fatalf("%s = %d %s", route, code, raw)
+		}
+		return out
+	}
+	works := func(token string) bool {
+		_, err := f.Store.Authenticate(t.Context(), token)
+		return err == nil
+	}
+	first := issue("connections", connect)
+	if _, raw := b.get(t, api+"connections"); !strings.Contains(raw, `"machine":"PC do João"`) || !strings.Contains(raw, `"last_used":null`) || strings.Contains(raw, "cmk_") {
+		t.Errorf("lista antes do uso = %s", raw)
+	}
+	if !works(first.Code) {
+		t.Fatal("o código não funciona")
+	}
+	if got := f.Text(t, `SELECT (last_used_at IS NOT NULL)::text FROM api_tokens WHERE id = $1`, first.ID); got != "true" {
+		t.Error("o primeiro uso não apareceu")
+	}
+	if got := f.Text(t, `SELECT (position(convert_to($1, 'UTF8') IN token_sealed) > 0)::text FROM api_tokens WHERE id = $2`, first.Code, first.ID); got != "false" {
+		t.Error("o código foi parar em claro no banco")
+	}
+	if _, raw := b.get(t, api+"connections/"+first.ID+"/code"); !strings.Contains(raw, first.Code) {
+		t.Errorf("ver de novo = %s", raw)
+	}
+	if code, raw := b.post(t, "connections", connect, b.url); code != http.StatusConflict || !strings.Contains(raw, "já tem um código") {
+		t.Errorf("repetido = %d %s", code, raw)
+	}
+	for _, bad := range []string{`{"machine":"","agent":"codex"}`, `{"machine":"x","agent":"human"}`, `{"machine":"` + strings.Repeat("a", 61) + `","agent":"codex"}`} {
+		if code, _ := b.post(t, "connections", bad, b.url); code != http.StatusUnprocessableEntity {
+			t.Errorf("%s = %d", bad, code)
+		}
+	}
+
+	second := issue("connections/"+first.ID+"/renew", "")
+	if works(first.Code) || !works(second.Code) {
+		t.Error("a troca não valeu na hora")
+	}
+	if code, _ := b.get(t, api+"connections/"+first.ID+"/code"); code != http.StatusConflict {
+		t.Errorf("código antigo ainda aparece: %d", code)
+	}
+	if code, _ := b.post(t, "connections/"+first.ID+"/renew", "", b.url); code != http.StatusConflict || !works(second.Code) {
+		t.Errorf("trocar uma conexão encerrada = %d", code)
+	}
+	sealed, sum, err := f.Store.SealedToken(t.Context(), second.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newKey(t).unseal(sealed, sum); err == nil {
+		t.Error("outra chave abriu o código")
+	}
+	if _, err := k.unseal(sealed, make([]byte, 32)); err == nil {
+		t.Error("o código abriu em outra linha")
+	}
+	if code, _ := b.post(t, "connections/"+second.ID+"/revoke", "", b.url); code != http.StatusNoContent || works(second.Code) {
+		t.Errorf("encerrar = %d", code)
+	}
+	if got := f.Text(t, `SELECT count(*)::text FROM api_tokens WHERE token_sealed IS NOT NULL`); got != "0" {
+		t.Error("sobrou código guardado depois de encerrar")
+	}
+	// Criado pela linha de comando, sem cifra: funciona, mas o painel não mostra.
+	cli := f.Text(t, `SELECT id::text FROM api_tokens WHERE revoked_at IS NULL`)
+	if code, _ := b.get(t, api+"connections/"+cli+"/code"); code != http.StatusConflict {
+		t.Errorf("código da linha de comando = %d", code)
 	}
 }
 
@@ -231,10 +353,7 @@ func TestLoginLimitAndSessionExpiry(t *testing.T) {
 
 func TestSessionLastsAcrossRestart(t *testing.T) {
 	f, k, b := openPanel(t)
-	login := url.Values{"password": {password}, "code": {k.code(uint64(time.Now().Unix()) / totpStep)}}
-	if code, body := b.post(t, "/review/login", login, b.url); code != http.StatusOK || !strings.Contains(body, "Sair") {
-		t.Fatalf("entrar = %d", code)
-	}
+	b.login(t, k)
 	address, err := url.Parse(b.url)
 	if err != nil {
 		t.Fatal(err)
@@ -267,7 +386,7 @@ func TestSessionLastsAcrossRestart(t *testing.T) {
 	if valid(newKey(t), now) {
 		t.Error("trocar a senha não encerrou a sessão")
 	}
-	b.post(t, "/review/logout", nil, b.url)
+	b.post(t, "logout", "", b.url)
 	if valid(k, now) {
 		t.Error("sair não encerrou a sessão no servidor")
 	}
@@ -281,24 +400,27 @@ func TestPanelDrift(t *testing.T) {
 	}
 	f.Text(t, `INSERT INTO code_anchors (lineage_id, module_id, rel_path, snippet, candidate, state)
 		SELECT $1::uuid, id, 'src/<b>.ts', 'taxa = 2', 'taxa = 5', 'changed' FROM project_modules RETURNING state::text`, id)
-	login := url.Values{"password": {password}, "code": {k.code(uint64(time.Now().Unix()) / totpStep)}}
-	_, body := b.post(t, "/review/login", login, b.url)
-	for _, want := range []string{"Código mudou", "src/&lt;b&gt;.ts", "taxa = 2", "taxa = 5", "Ainda vale"} {
+	b.login(t, k)
+	_, body := b.get(t, api+"decisions")
+	for _, want := range []string{`"was":"taxa = 2"`, `"now":"taxa = 5"`} {
 		if !strings.Contains(body, want) {
-			t.Errorf("falta %q no painel", want)
+			t.Errorf("falta %q em %s", want, body)
 		}
 	}
-	reanchor := "/review/items/" + id + "/reanchor"
-	if code, _ := b.post(t, reanchor, nil, "https://golpe.example"); code != http.StatusForbidden {
+	reanchor := "items/" + id + "/reanchor"
+	if code, _ := b.post(t, reanchor, "", "https://golpe.example"); code != http.StatusForbidden {
 		t.Errorf("outro site reancorou: %d", code)
 	}
-	if _, body := b.post(t, reanchor, nil, b.url); !strings.Contains(body, "Regra mantida") || strings.Contains(body, "Código mudou") {
+	if code, _ := b.post(t, reanchor, "", b.url); code != http.StatusNoContent {
+		t.Errorf("manter a regra = %d", code)
+	}
+	if _, body := b.get(t, api+"decisions"); !strings.Contains(body, `"drifted":[]`) {
 		t.Error("o alerta continuou depois de manter a regra")
 	}
 	if got := f.Text(t, `SELECT snippet || ' ' || state FROM code_anchors`); got != "taxa = 5 ok" {
 		t.Errorf("âncora = %s", got)
 	}
-	if _, body := b.post(t, reanchor, nil, b.url); !strings.Contains(body, "já tinha sido decidido") {
+	if code, _ := b.post(t, reanchor, "", b.url); code != http.StatusConflict {
 		t.Error("segundo clique sem aviso")
 	}
 }
@@ -327,24 +449,27 @@ func TestPanelUndo(t *testing.T) {
 		}
 	}
 	id := f.Text(t, `SELECT id::text FROM memory_items WHERE title LIKE '%200' AND upper_inf(recorded_during)`)
-	undo := "/review/items/" + id + "/undo"
-	if code, _ := b.post(t, undo, nil, b.url); code != http.StatusForbidden {
+	undo := "items/" + id + "/undo"
+	if code, _ := b.post(t, undo, "", b.url); code != http.StatusUnauthorized {
 		t.Errorf("desfez sem entrar: %d", code)
 	}
-	login := url.Values{"password": {password}, "code": {k.code(uint64(time.Now().Unix()) / totpStep)}}
-	_, body := b.post(t, "/review/login", login, b.url)
-	for _, want := range []string{"Ditadas por você", "a multa &lt;b&gt;vale&lt;/b&gt; a partir de 200", "volta a valer: Multa a partir de R$ 100", "Desfazer"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("falta %q no painel", want)
-		}
+	b.login(t, k)
+	if _, body := b.get(t, api+"decisions"); !strings.Contains(body, `"previous":"Multa a partir de R$ 100"`) {
+		t.Errorf("ditadas = %s", body)
 	}
-	if code, _ := b.post(t, undo, nil, "https://golpe.example"); code != http.StatusForbidden {
+	if _, body := b.get(t, api+"memory"); !strings.Contains(body, `"past":[{`) {
+		t.Errorf("valor anterior fora da memória: %s", body)
+	}
+	if code, _ := b.post(t, undo, "", "https://golpe.example"); code != http.StatusForbidden {
 		t.Errorf("outro site desfez: %d", code)
 	}
-	if _, body := b.post(t, undo, nil, b.url); !strings.Contains(body, "Regra desfeita") || !strings.Contains(body, "Multa a partir de R$ 100") || strings.Contains(body, "R$ 200") {
+	if code, _ := b.post(t, undo, "", b.url); code != http.StatusNoContent {
+		t.Errorf("desfazer = %d", code)
+	}
+	if _, body := b.get(t, api+"memory"); !strings.Contains(body, "R$ 100") || strings.Contains(body, "R$ 200") {
 		t.Error("o valor anterior não voltou")
 	}
-	if _, body := b.post(t, undo, nil, b.url); !strings.Contains(body, "já tinha sido decidido") {
+	if code, _ := b.post(t, undo, "", b.url); code != http.StatusConflict {
 		t.Error("segundo clique sem aviso")
 	}
 }

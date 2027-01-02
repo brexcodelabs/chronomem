@@ -2,6 +2,11 @@
 deploy/secrets
 *.dump
 .env*
-clients
+clients/*
+!clients/*.go
+!clients/directive.md
+!clients/ligar.sh
+web/node_modules
+web/dist
 docs
 eval
