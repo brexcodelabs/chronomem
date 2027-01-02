@@ -121,6 +121,63 @@ PY
   echo "Pronto. Abra o codex nesta pasta, confie na pasta e aprove os hooks em /hooks."
 }
 
+connect_antigravity() {
+  DIRECTIVE="$directive" BIN="$bin" URL="$url" python3 - <<'PY'
+import json, os, pathlib, shlex, shutil, subprocess, sys
+
+binary = os.environ["BIN"]
+# O código fica fora do projeto: o Antigravity só aceita o cabeçalho escrito no arquivo, e o do projeto pode ir para o Git.
+hooks_path = pathlib.Path(".agents/hooks.json")
+mcp_path = pathlib.Path.home() / ".gemini/config/mcp_config.json"
+rule_path = pathlib.Path(".agents/rules/chronomem.md")
+
+def load(path):
+    text = path.read_text() if path.exists() else ""
+    try:
+        value = json.loads(text) if text.strip() else {}
+    except ValueError as error:
+        sys.exit(f"ERRO: {path} não é um JSON válido ({error}); nada foi alterado")
+    if not isinstance(value, dict):
+        sys.exit(f"ERRO: {path} não tem o formato esperado; nada foi alterado")
+    return value
+
+hooks, mcp = load(hooks_path), load(mcp_path)
+servers = mcp.setdefault("mcpServers", {})
+if not isinstance(servers, dict):
+    sys.exit(f"ERRO: {mcp_path} não tem o formato esperado; nada foi alterado")
+fresh = {hooks_path: "chronomem" not in hooks, mcp_path: "chronomem" not in servers}
+events = {"SessionStart": ("session-start", 3), "PreInvocation": ("prompt", 3), "Stop": ("turn-end", 10)}
+hooks["chronomem"] = {"enabled": True, **{
+    event: [{"type": "command", "command": f"{shlex.quote(binary)} hook antigravity {action}", "timeout": timeout}]
+    for event, (action, timeout) in events.items()}}
+headers = json.loads(subprocess.run([binary, "auth-headers", "--agent", "antigravity"], check=True,
+                                    capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout)
+servers["chronomem"] = {
+    "serverUrl": os.environ["URL"] + "/mcp", "headers": headers, "timeoutSeconds": 15,
+    "enabledTools": ["mem_index", "mem_search", "mem_timeline", "mem_get", "mem_evidence", "mem_record_episode"]}
+
+def save(path, content, private=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    target = path.resolve()  # quem guarda a configuração em outro lugar usa link simbólico
+    backup = path.with_name(path.name + ".antes-chronomem")
+    if path.exists() and fresh.get(path) and not backup.exists():
+        shutil.copy2(path, backup)
+    temp = target.with_name(target.name + ".tmp")
+    temp.unlink(missing_ok=True)
+    with open(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600 if private else 0o644), "w") as out:
+        out.write(content)
+    temp.replace(target)
+
+pretty = lambda value: json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+save(mcp_path, pretty(mcp), private=True)
+save(rule_path, f"---\ntrigger: always_on\n---\n\n{os.environ['DIRECTIVE']}\n")
+save(hooks_path, pretty(hooks))
+PY
+  hide_from_git '.agents/hooks.json*' '.agents/rules/chronomem.md'
+  echo
+  echo "Pronto. Abra o agy nesta pasta e rode /hooks para conferir. Se ele perguntar, confie na pasta."
+}
+
 # Tudo dentro de uma função: um download cortado no meio não executa nada.
 main() {
   local agent="${1:-}" code="${2:-}" command="" temp
@@ -129,7 +186,7 @@ main() {
   case "$agent" in
     claude-code) command=claude ;;
     codex) command=codex ;;
-    antigravity) ;;
+    antigravity) command=agy; PATH="$PATH:$HOME/.local/bin" ;; # o instalador dele nem sempre ajusta o PATH
     *) fail "diga o agente: claude-code, codex ou antigravity" ;;
   esac
   [ "$(uname -sm)" = "__SISTEMA__" ] || fail "este instalador só atende __SISTEMA__ por enquanto; aqui é $(uname -sm)"
@@ -160,9 +217,7 @@ FIM_DIRETIVA
   case "$agent" in
     claude-code) connect_claude ;;
     codex) connect_codex ;;
-    antigravity)
-      echo
-      echo "O código foi gravado e a pasta está ligada. Falta a configuração do Antigravity, que ainda é manual." ;;
+    antigravity) connect_antigravity ;;
   esac
 }
 

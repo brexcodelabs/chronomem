@@ -81,7 +81,9 @@ cd ~/projetos/loja-web && chronomem link --project loja --module web
 `chronomem link --anchor` também grava `.chronomem.json`, para outra máquina achar o projeto sem Git.
 O primeiro `link` de uma pasta também tira a cópia inicial dela, usada para calcular o que mudou em cada turno.
 
-Junte as configurações de [`clients/`](../clients) às que você já tem, sem substituir o arquivo:
+No painel, **Conexões** gera um comando que faz tudo isto em Linux 64 bits para os três agentes. No Antigravity, ele grava os hooks e a instrução em `.agents/` da pasta e o servidor MCP, com o código, em `~/.gemini/config/mcp_config.json`, fora do projeto.
+
+Para fazer à mão, junte as configurações de [`clients/`](../clients) às que você já tem, sem substituir o arquivo:
 
 | Agente | Hooks | Servidor MCP |
 |---|---|---|
