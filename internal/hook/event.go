@@ -24,6 +24,10 @@ type Event struct {
 	Cwd     string
 	// Invocation conta as chamadas ao modelo no Antigravity, cujo PreInvocation dispara em todas elas.
 	Invocation int
+	// Subagent marca a conversa de um subagente do Antigravity: o "pedido" dela foi escrito pelo agente, não pelo usuário.
+	Subagent bool
+	// Waiting diz que o Antigravity parou, mas volta sozinho ao mesmo pedido quando um subagente ou comando em segundo plano acabar.
+	Waiting bool
 }
 
 type payload struct {
@@ -35,11 +39,13 @@ type payload struct {
 	Prompt               string `json:"prompt"`
 	LastAssistantMessage string `json:"last_assistant_message"`
 
-	ConversationID string   `json:"conversationId"` // daqui para baixo, Antigravity
-	WorkspacePaths []string `json:"workspacePaths"`
-	TranscriptPath string   `json:"transcriptPath"`
-	LastUserInput  string   `json:"lastUserInput"`
-	InvocationNum  int      `json:"invocationNum"`
+	ConversationID   string   `json:"conversationId"` // daqui para baixo, Antigravity
+	RootConversation string   `json:"rootConversationId"`
+	WorkspacePaths   []string `json:"workspacePaths"`
+	TranscriptPath   string   `json:"transcriptPath"`
+	LastUserInput    string   `json:"lastUserInput"`
+	InvocationNum    int      `json:"invocationNum"`
+	FullyIdle        *bool    `json:"fullyIdle"`
 }
 
 func parseEvent(agent, kind string, in io.Reader) (Event, error) {
@@ -56,7 +62,9 @@ func parseEvent(agent, kind string, in io.Reader) (Event, error) {
 	}
 	ev := Event{Session: p.SessionID, TurnID: p.PromptID + p.TurnID, Prompt: p.Prompt, Final: p.LastAssistantMessage, Source: p.Source, Cwd: p.Cwd}
 	if agent == "antigravity" {
-		ev = Event{Session: p.ConversationID, Prompt: userRequest(p.LastUserInput), Cwd: p.Cwd, Invocation: p.InvocationNum}
+		ev = Event{Session: p.ConversationID, Prompt: userRequest(p.LastUserInput), Cwd: p.Cwd, Invocation: p.InvocationNum,
+			Subagent: p.RootConversation != "" && p.RootConversation != p.ConversationID,
+			Waiting:  p.FullyIdle != nil && !*p.FullyIdle}
 		if len(p.WorkspacePaths) > 0 {
 			ev.Cwd = p.WorkspacePaths[0]
 		}

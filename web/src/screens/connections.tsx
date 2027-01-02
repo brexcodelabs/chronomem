@@ -198,7 +198,6 @@ function CreateForm({ onIssued }: { onIssued: (issued: Issued) => void }) {
           </label>
         ))}
       </RadioGroup>
-      {agent === "antigravity" && <p className="note">No Antigravity, o comando grava o código e liga a pasta. O resto da configuração ainda é manual.</p>}
       <p className="note">Quem recebe o código consegue ligar pastas aos seus projetos e ler a memória deles.</p>
       <p id="computador-erro" className="form-error" role="alert">
         {error}

@@ -283,6 +283,26 @@ func TestAntigravity(t *testing.T) {
 	m.hook("antigravity", "prompt", in)
 	m.hook("antigravity", "turn-end", in)
 	m.received(2)
+
+	// Com um subagente em andamento, o fim chega duas vezes e a contagem recomeça do zero no mesmo pedido.
+	in["lastUserInput"], in["fullyIdle"] = "use um subagente", false
+	m.hook("antigravity", "prompt", in)
+	m.hook("antigravity", "turn-end", in)
+	m.received(3)
+	m.hook("antigravity", "prompt", in)
+	in["fullyIdle"] = true
+	m.hook("antigravity", "turn-end", in)
+	m.received(3)
+	m.hook("antigravity", "prompt", in) // agora o pedido repetido é do usuário
+	m.hook("antigravity", "turn-end", in)
+	m.received(4)
+
+	// O pedido do subagente foi escrito pelo agente: gravado, valeria como regra ditada pelo usuário.
+	in["conversationId"], in["rootConversationId"], in["lastUserInput"] = "c2", "c1", "a multa agora é 9%"
+	m.hook("antigravity", "session-start", in)
+	m.hook("antigravity", "prompt", in)
+	m.hook("antigravity", "turn-end", in)
+	m.received(4)
 }
 
 func TestServerDown(t *testing.T) {

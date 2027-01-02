@@ -112,6 +112,12 @@ func Run(ctx context.Context, agent, kind string, getenv func(string) string, in
 		if err != nil {
 			return "", err
 		}
+		if ev.Subagent {
+			if kind != "session-start" {
+				return "", nil
+			}
+			handle = (*Runner).subagentStart
+		}
 		return handle(newRunner(dir, creds, log), ctx, agent, ev)
 	}()
 	ms := time.Since(start).Milliseconds()
@@ -149,6 +155,7 @@ type Turn struct {
 	Root      string        `json:"root"`
 	Closed    bool          `json:"closed"`
 	Final     string        `json:"final"` // hash da última resposta enviada
+	Waiting   bool          `json:"waiting,omitempty"`
 }
 
 func hash(parts ...string) string {
@@ -376,8 +383,8 @@ func (r *Runner) prompt(ctx context.Context, agent string, ev Event) (string, er
 	if open != nil {
 		same := ev.TurnID != "" && open.ID == ev.TurnID
 		if agent == "antigravity" {
-			// PreInvocation dispara a cada chamada ao modelo com o mesmo pedido.
-			same = open.Prompt == text && (!open.Closed || ev.Invocation > 0)
+			// PreInvocation dispara a cada chamada ao modelo com o mesmo pedido, e a contagem volta a zero depois de uma espera.
+			same = open.Prompt == text && (!open.Closed || ev.Invocation > 0 || open.Waiting)
 		}
 		if same {
 			if open.Closed || strings.Contains(open.Prompt, text) {
@@ -487,7 +494,12 @@ func (r *Runner) turnEnd(ctx context.Context, agent string, ev Event) (string, e
 	if turn == nil {
 		return "", errors.New("fim de turno sem pedido registrado; o hook de pedido está instalado?")
 	}
+	waited := turn.Waiting
+	turn.Waiting = ev.Waiting
 	err = r.finish(ctx, turn, ev.Final, false)
+	if waited != turn.Waiting {
+		err = errors.Join(err, r.saveTurn(turn)) // finish não grava um aviso de fim repetido
+	}
 	_, flushErr := r.flush(ctx, sendBudget)
 	return "", errors.Join(err, flushErr)
 }
