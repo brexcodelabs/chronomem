@@ -39,22 +39,22 @@ type Value struct {
 
 // Proposal é o que a pessoa decide: o valor novo, o que ele troca e as citações que o sustentam.
 type Proposal struct {
-	ID           string
-	Ref          int
-	Project      string
-	Module       *string
-	Topic        string
-	Kind         string
-	Title        string
-	Body         string
-	Reason       *string
-	Origin       string
-	ValidFrom    time.Time
-	ProposedAt   time.Time
-	Contradicts  bool
-	SimilarTopic *string
-	Replaces     []Value
-	Quotes       []Quote
+	ID           string    `json:"id"`
+	Ref          int       `json:"ref"`
+	Project      string    `json:"project"`
+	Module       *string   `json:"module"`
+	Topic        string    `json:"topic"`
+	Kind         string    `json:"kind"`
+	Title        string    `json:"title"`
+	Body         string    `json:"body"`
+	Reason       *string   `json:"reason"`
+	Origin       string    `json:"origin"`
+	ValidFrom    time.Time `json:"valid_from"`
+	ProposedAt   time.Time `json:"proposed_at"`
+	Contradicts  bool      `json:"contradicts"`
+	SimilarTopic *string   `json:"similar_topic"`
+	Replaces     []Value   `json:"replaces"`
+	Quotes       []Quote   `json:"quotes"`
 }
 
 // Proposals agrupa por assunto, na ordem em que chegaram.
@@ -88,24 +88,24 @@ func (s *Store) Proposals(ctx context.Context) ([]Proposal, error) {
 }
 
 type ActiveItem struct {
-	ID          string
-	Ref         int
-	Project     string
-	Module      *string
-	Topic       string
-	Kind        string
-	Title       string
-	Body        string
-	Approved    bool
-	NeedsReview bool
-	ValidFrom   time.Time
-	Drift       []Drift
-	Recent      bool    // ditada no pedido, entrou sem revisão nos últimos 7 dias
-	Said        *string // o que o usuário escreveu
-	Previous    *string // o valor que volta se a pessoa desfizer
-	Scheduled   bool    // ainda não começou a valer
-	Until       *time.Time
-	FromCode    bool // a pessoa mandou mudar e o número veio do código
+	ID          string     `json:"id"`
+	Ref         int        `json:"ref"`
+	Project     string     `json:"project"`
+	Module      *string    `json:"module"`
+	Topic       string     `json:"topic"`
+	Kind        string     `json:"kind"`
+	Title       string     `json:"title"`
+	Body        string     `json:"body"`
+	Approved    bool       `json:"approved"`
+	NeedsReview bool       `json:"needs_review"`
+	ValidFrom   time.Time  `json:"valid_from"`
+	Drift       []Drift    `json:"drift"`
+	Recent      bool       `json:"recent"`    // ditada no pedido, entrou sem revisão nos últimos 7 dias
+	Said        *string    `json:"said"`      // o que o usuário escreveu
+	Previous    *string    `json:"previous"`  // o valor que volta se a pessoa desfizer
+	Scheduled   bool       `json:"scheduled"` // ainda não começou a valer
+	Until       *time.Time `json:"until"`
+	FromCode    bool       `json:"from_code"` // a pessoa mandou mudar e o número veio do código
 }
 
 // Drift é um trecho de código que não bate mais com a regra. Now é nil quando ele sumiu.
@@ -148,18 +148,18 @@ func (s *Store) ActiveItems(ctx context.Context) ([]ActiveItem, error) {
 }
 
 type FailedEpisode struct {
-	ID         string
-	Project    string
-	Agent      string
-	OccurredAt time.Time
-	Reason     string
+	ID         string    `json:"id"`
+	Project    string    `json:"project"`
+	Agent      string    `json:"agent"`
+	OccurredAt time.Time `json:"occurred_at"`
+	Reason     string    `json:"reason"`
 }
 
 type QueueStatus struct {
-	Queued   int
-	Waiting  *string // motivo do episódio que está em espera há mais tempo
-	SpentDay float64
-	Failed   []FailedEpisode
+	Queued   int             `json:"queued"`
+	Waiting  *string         `json:"waiting"` // motivo do episódio que está em espera há mais tempo
+	SpentDay float64         `json:"spent_day"`
+	Failed   []FailedEpisode `json:"failed"`
 }
 
 func (s *Store) QueueStatus(ctx context.Context) (QueueStatus, error) {

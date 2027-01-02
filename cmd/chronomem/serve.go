@@ -28,6 +28,7 @@ import (
 	"github.com/brexcodelabs/chronomem/internal/server"
 	"github.com/brexcodelabs/chronomem/internal/store"
 	"github.com/brexcodelabs/chronomem/internal/worker"
+	"github.com/brexcodelabs/chronomem/web"
 )
 
 const (
@@ -178,7 +179,11 @@ func openPanel(st *store.Store, getenv func(string) string, publicURL string, pa
 	if err != nil {
 		return nil, fmt.Errorf("CHRONOMEM_PUBLIC_URL: %w", err)
 	}
-	return review.New(st, key, public.Scheme+"://"+public.Host, paused, log)
+	site, err := fs.Sub(web.Dist, "dist")
+	if err != nil {
+		return nil, fmt.Errorf("abrir interface do painel: %w", err)
+	}
+	return review.New(st, key, public.Scheme+"://"+public.Host, site, paused, log)
 }
 
 // runReviewKey escreve o segredo na saída, para ir direto a um arquivo, e as instruções na saída de erro.

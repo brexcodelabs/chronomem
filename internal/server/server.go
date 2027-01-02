@@ -41,7 +41,7 @@ type Server struct {
 	episodes *limiter
 }
 
-// New monta as rotas. publicURL define a única origem de navegador aceita. Sem panel, /review não existe.
+// New monta as rotas. publicURL define a única origem de navegador aceita. Sem panel, /painel não existe.
 func New(st *store.Store, log *slog.Logger, publicURL, version string, panel http.Handler) (http.Handler, error) {
 	u, err := url.Parse(publicURL)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
@@ -58,6 +58,8 @@ func New(st *store.Store, log *slog.Logger, publicURL, version string, panel htt
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
+	mux.HandleFunc("GET /ligar.sh", s.installer)
+	mux.HandleFunc("GET /ligar/chronomem", s.binary)
 	mux.Handle("/mcp", protect(mcpHandler))
 	mux.Handle("GET /v1/me", protect(http.HandlerFunc(s.me)))
 	mux.Handle("POST /v1/sessions", protect(http.HandlerFunc(s.startSession)))
@@ -65,8 +67,10 @@ func New(st *store.Store, log *slog.Logger, publicURL, version string, panel htt
 	mux.Handle("POST /v1/anchors", protect(http.HandlerFunc(s.reportAnchors)))
 	mux.Handle("POST /v1/links", protect(http.HandlerFunc(s.link)))
 	if panel != nil {
-		mux.Handle("/review", panel)
+		mux.Handle("/painel/", panel)
+		mux.Handle("/review", panel) // endereço antigo
 		mux.Handle("/review/", panel)
+		mux.Handle("GET /{$}", http.RedirectHandler("/painel/", http.StatusFound))
 	}
 	return s.logRequests(mux), nil
 }

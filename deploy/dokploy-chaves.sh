@@ -51,7 +51,7 @@ if [[ $answer == [sS] ]]; then
   uri=$(grep -o 'otpauth://.*' "$notes")
   public=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$app" | sed -n 's/^CHRONOMEM_PUBLIC_URL=//p')
   file="$HOME/chronomem-painel.txt"
-  printf 'Painel: %s/review\nSenha: %s\nChave do aplicativo de códigos (tipo: baseada em tempo): %s\n' \
+  printf 'Painel: %s/painel/\nSenha: %s\nChave do aplicativo de códigos (tipo: baseada em tempo): %s\n' \
     "$public" "$password" "$(sed 's/.*[?&]secret=\([A-Z2-7]*\).*/\1/' <<<"$uri")" >"$file"
   chmod 600 "$file"
   echo

@@ -8,7 +8,8 @@ Memória temporal e governança por regras para Claude Code, Codex CLI e Antigra
 |---|---|
 | `cmd/chronomem` | Um binário para o servidor e para a máquina dos agentes |
 | `internal/server`, `store` | Servidor MCP, tokens, identidade de projeto e consultas |
-| `internal/worker`, `review` | Extração dos turnos e painel de aprovação |
+| `internal/worker`, `review` | Extração dos turnos e API do painel |
+| `web` | Interface do painel em React e Base UI, embutida no servidor |
 | `internal/client`, `project` | Credenciais, ligação de pastas e âncora |
 | `internal/hook`, `snapshot`, `spool` | Captura dos turnos, diff sem Git e fila de reenvio |
 | `internal/scrub`, `noise`, `anchor` | Segredos, ruído e drift |
@@ -27,6 +28,14 @@ docker run -d --name chronomem-dev -e POSTGRES_PASSWORD=teste -p 127.0.0.1:55432
 export CHRONOMEM_TEST_DATABASE_URL=postgres://postgres:teste@127.0.0.1:55432/postgres
 go test ./...
 ```
+
+O painel precisa de Node 24. `npm run build` gera `web/dist`, que o `go build` embute; sem isso o servidor sobe e `/painel/` responde 503.
+
+```bash
+cd web && npm ci && npm run build
+```
+
+Para mexer na interface com recarga automática, deixe o servidor em `127.0.0.1:8080` e rode `npm run dev` em `web/`.
 
 Cada teste de banco cria e apaga o próprio banco. Sem a variável, eles são pulados fora do CI.
 

@@ -2,6 +2,9 @@
 package review
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/pbkdf2"
 	"crypto/rand"
@@ -112,3 +115,39 @@ func (k *Key) code(step uint64) string {
 	at := sum[len(sum)-1] & 0x0f
 	return fmt.Sprintf("%06d", (binary.BigEndian.Uint32(sum[at:at+4])&0x7fffffff)%1_000_000)
 }
+
+func (k *Key) sealer() (cipher.AEAD, error) {
+	secret, err := hkdf.Key(sha256.New, k.TOTP, k.Salt, "chronomem: códigos de conexão", 32)
+	if err != nil {
+		return nil, fmt.Errorf("derivar chave dos códigos: %w", err)
+	}
+	block, err := aes.NewCipher(secret)
+	if err != nil {
+		return nil, fmt.Errorf("preparar cifra: %w", err)
+	}
+	return cipher.NewGCMWithRandomNonce(block)
+}
+
+// seal cifra o código de uma conexão. O SHA-256 entra na conferência: um texto cifrado não serve em outra linha do banco.
+func (k *Key) seal(token string, sum []byte) ([]byte, error) {
+	aead, err := k.sealer()
+	if err != nil {
+		return nil, err
+	}
+	return aead.Seal(nil, nil, []byte(token), sum), nil
+}
+
+// unseal falha para todo código guardado antes de a review_key ser trocada.
+func (k *Key) unseal(sealed, sum []byte) (string, error) {
+	aead, err := k.sealer()
+	if err != nil {
+		return "", err
+	}
+	token, err := aead.Open(nil, nil, sealed, sum)
+	if err != nil {
+		return "", errSealed
+	}
+	return string(token), nil
+}
+
+var errSealed = errors.New("código guardado com outra chave do painel")
