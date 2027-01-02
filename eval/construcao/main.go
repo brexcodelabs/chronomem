@@ -99,11 +99,14 @@ func extract(ctx context.Context, api *llm.Claude, rulesPrompt string, single bo
 		return out, err
 	}
 	kept, dropped := extractor.Verify(raw, episode)
+	recorded := episode.Record(kept)
+	for i := range kept {
+		kept[i], _ = kept[i].Dictate(episode) // o texto que o servidor gravaria
+	}
 	out.add(raw, kept, dropped)
 	if single || !episode.Builds() {
 		return out, nil
 	}
-	recorded := episode.Record(kept)
 	if request, err = extractor.BuiltRequest([]string{llm.ClaudeModel}, recorded); err != nil {
 		return out, err
 	}

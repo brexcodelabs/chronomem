@@ -105,16 +105,16 @@ func UserMessage(e Episode) string {
 		fmt.Fprintf(&b, "<data_do_turno>%s</data_do_turno>\n", e.OccurredAt.Local().Format(time.DateOnly))
 	}
 	for _, block := range [][2]string{
-		{"pedido", e.UserRequest}, {"arquivos_alterados", strings.Join(e.ChangedFiles, "\n")}, {"diff", e.Diff}, {"resposta_do_agente", e.AssistantFinal},
+		{"pedido", e.UserRequest}, {"diff", e.Diff}, {"resposta_do_agente", e.AssistantFinal},
 		{"fatos_ativos", facts.String()}, {"topicos_existentes", strings.Join(e.ExistingTopics, "\n")},
-		{"registrado_neste_turno", strings.Join(e.Recorded, "\n")},
 	} {
-		if block[0] == "registrado_neste_turno" && block[1] == "" {
-			continue
-		}
-		fmt.Fprintf(&b, "<%s>\n%s\n</%s>\n", block[0], blockTag.ReplaceAllString(block[1], "‹$1"), block[0])
+		b.WriteString(promptBlock(block[0], block[1]))
 	}
 	return b.String()
+}
+
+func promptBlock(name, text string) string {
+	return fmt.Sprintf("<%s>\n%s\n</%s>\n", name, blockTag.ReplaceAllString(text, "‹$1"), name)
 }
 
 // Decode lê a resposta. Campo desconhecido, texto depois do JSON ou valor fora do schema invalida tudo.

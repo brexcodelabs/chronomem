@@ -165,7 +165,10 @@ var (
 	// "A auditoria não deixou: volta a valer 60" conta o motivo; a regra vem depois dos dois pontos.
 	refused = regexp.MustCompile(`\bnao (\w+(ou|eu|iu)|foi)\b[^:;.]*:`)
 	// "não mais por quem coordena" no pedido e "o supervisor não aprova mais" na regra dizem o mesmo: quem saiu.
-	noLonger = regexp.MustCompile(`\bnao( \w+){0,3} mais\b`)
+	// "Não pode passar de 30 dias" é o jeito de dizer "no máximo 30 dias": a negação não inverte nada.
+	overLimit = regexp.MustCompile(`\bnao (pode |podem |deve |devem )?(ultrapass\w*|exced\w*|super\w*|pass\w* de|dur\w* mais|ser maior\w*|ter mais)\b`)
+	ceiling   = regexp.MustCompile(`\b(maxim\w*|limite|teto|ate)\b`)
+	noLonger  = regexp.MustCompile(`\bnao( \w+){0,3} mais\b`)
 )
 
 // sameLimits recusa a regra que perdeu ou ganhou uma negação, uma exceção ou um "só" em relação ao que o usuário disse.
@@ -175,6 +178,9 @@ func sameLimits(said, title, body, old string) bool {
 	said = redundant.ReplaceAllString(heard, "$2")
 	title, old = redundant.ReplaceAllString(plainText(title), "$2"), plainText(old)
 	body = redundant.ReplaceAllString(plainText(body), "$2")
+	if ceiling.MatchString(said) {
+		title, body = overLimit.ReplaceAllString(title, "no maximo"), overLimit.ReplaceAllString(body, "no maximo")
+	}
 	if gone {
 		body = withoutGone(title, body, old)
 	}

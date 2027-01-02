@@ -32,9 +32,15 @@ func TestDictatedRuleKeepsOnlyWhatWasSaid(t *testing.T) {
 			"Equipamento em manutenção aparece na lista, mas sem o botão Alugar.", "Equipamento em manutenção aparece na lista, mas sem o botão Alugar."},
 		"lista dita fica": {"O frete é grátis para Santos, Campinas e Sorocaba.", "Frete grátis para Santos, Campinas e Sorocaba",
 			"O frete é grátis para Santos, Campinas e Sorocaba.", "O frete é grátis para Santos, Campinas e Sorocaba."},
+		"teto dito de outro jeito": {"Regras: uma locação dura no máximo 30 dias. Cliente atrasado não aluga.", "Locação dura no máximo 30 dias",
+			"Uma locação não pode ultrapassar 30 dias. Período acima disso é recusado.", "Uma locação não pode ultrapassar 30 dias."},
+		"primeira frase recusada": {"Regras: uma locação dura no máximo 30 dias. Cliente atrasado não aluga.", "Locação dura no máximo 30 dias",
+			"Locação nunca é renovada. Período acima de 30 dias é recusado.", "uma locação dura no máximo 30 dias."},
+		"duas regras em um item": {"Guarde os dados em um arquivo JSON. Todo valor em dinheiro é guardado em centavos, como inteiro.", "Dados guardados em arquivo JSON",
+			"Os dados ficam em um arquivo JSON. Valores em dinheiro são inteiros em centavos.", "Os dados ficam em um arquivo JSON. Valores em dinheiro são inteiros em centavos."},
 	} {
 		t.Run(name, func(t *testing.T) {
-			it := Item{Op: "ADD", Kind: "BUSINESS_RULE", Title: c.title, Body: c.body, Confidence: 0.95, Evidence: []Evidence{{SourceRequest, c.said}}}
+			it := Item{Op: "ADD", Kind: "BUSINESS_RULE", Title: c.title, Body: c.body, Confidence: 0.95, Evidence: []Evidence{{SourceRequest, strings.Split(strings.TrimPrefix(c.said, "Regras: "), ". ")[0]}}}
 			if got, ok := it.Dictate(Episode{UserRequest: c.said}); !ok || got.Body != c.want {
 				t.Errorf("valendo %v, corpo %q", ok, got.Body)
 			}
@@ -49,8 +55,10 @@ func TestBuiltLeavesRuleValuesOut(t *testing.T) {
 		Body: "Cancela em /locacoes/{id}/cancelar. Só até 24 horas antes da retirada."}
 	only := item
 	only.Body = "Só até 24 horas antes da retirada."
-	kept, dropped := VerifyBuilt(Extraction{Items: []Item{item, only}}, e)
-	if len(kept) != 1 || kept[0].Body != "Cancela em /locacoes/{id}/cancelar." || len(dropped) != 1 || !strings.Contains(dropped[0].Error(), "valor de regra") {
+	lesson := item
+	lesson.Kind, lesson.Body = "BUGFIX_LESSON", "Sintoma: duplicava. Causa: sem trava. Evite: gravar sem trava."
+	kept, dropped := VerifyBuilt(Extraction{Items: []Item{item, only, lesson}}, e)
+	if len(kept) != 1 || kept[0].Body != "Cancela em /locacoes/{id}/cancelar." || len(dropped) != 2 || !strings.Contains(dropped[0].Error(), "valor de regra") {
 		t.Errorf("itens = %+v, recusas = %v", kept, dropped)
 	}
 }

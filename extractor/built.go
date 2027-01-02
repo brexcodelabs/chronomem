@@ -29,10 +29,24 @@ func (e Episode) Builds() bool {
 	return added >= minBuiltLines
 }
 
+// changesOld diz se o turno mexeu em linha que já existia. Sem isso não houve conserto.
+func (e Episode) changesOld() bool {
+	for line := range strings.Lines(e.Diff) {
+		header := strings.HasPrefix(line, "--- ") // "--- a/x" abre um arquivo; uma linha removida que começa com "-- " é rara e só custa a lição
+		if strings.HasPrefix(line, "-") && !header && strings.TrimSpace(line[1:]) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // BuiltRequest pede o que foi construído. O episódio precisa ter passado por Record.
 func BuiltRequest(models []string, e Episode) (llm.Request, error) {
 	request, err := Request(models, e)
 	request.System = BuiltPrompt
+	// Só esta leitura usa os dois blocos: na das regras, eles são texto a mais sem regra dentro.
+	request.User += promptBlock("arquivos_alterados", strings.Join(e.ChangedFiles, "\n")) +
+		promptBlock("registrado_neste_turno", strings.Join(e.Recorded, "\n"))
 	return request, err
 }
 
@@ -58,6 +72,8 @@ func VerifyBuilt(raw Extraction, e Episode) (kept []Item, dropped []error) {
 		switch {
 		case it.Kind == "BUSINESS_RULE":
 			dropped = append(dropped, fmt.Errorf("construção: %q é regra de negócio", it.Title))
+		case it.Kind == "BUGFIX_LESSON" && !e.changesOld():
+			dropped = append(dropped, fmt.Errorf("construção: %q é lição de um erro que nunca existiu, o turno só criou código", it.Title))
 		case it.Body == "":
 			dropped = append(dropped, fmt.Errorf("construção: %q só repete valor de regra", it.Title))
 		case it.Doubtful:
