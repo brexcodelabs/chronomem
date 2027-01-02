@@ -2,13 +2,61 @@ package extractor
 
 import (
 	"maps"
+	"regexp"
 	"strings"
 )
+
+// listLabel é o "Regras:" que abre uma lista no pedido e viria junto com a primeira regra.
+var listLabel = regexp.MustCompile(`(?i)^(as )?regras?( d[aeo]s? [\p{L} -]{1,40})?:\s*`)
 
 // Dictate devolve o item que pode valer na hora. A decisão não depende do que o modelo escreve em volta da regra: frase do corpo que
 // não se sustenta no pedido sai e, se o que sobra perde ou inverte alguma coisa, a regra fica com as palavras do usuário. O título do
 // modelo ainda precisa trazer o valor e o assunto que o usuário disse.
 func (it Item) Dictate(e Episode) (Item, bool) {
+	out, ok := it.dictate(e)
+	if ok {
+		out = out.withoutExtras(e)
+	}
+	return out, ok
+}
+
+// withoutExtras tira do corpo o que o modelo acrescentou a partir do código: ", com controles de página anterior e próxima" é verdade,
+// mas não foi dito, e entraria como regra do usuário. Só sai trecho depois de vírgula ou frase seguinte em que quase nada foi dito.
+func (it Item) withoutExtras(e Episode) Item {
+	known := stems(e.UserRequest + " " + it.Title) // o pedido inteiro: o modelo às vezes junta duas regras e cita só uma
+	if at := it.target(e); at >= 0 {
+		maps.Copy(known, stems(e.ActiveFacts[at].Title+" "+e.ActiveFacts[at].Body))
+	}
+	extra := func(text string) bool {
+		fresh, _ := news(stems(text), known, nil)
+		heard := len(stems(text)) - fresh
+		return fresh >= 2 && heard*2 < fresh
+	}
+	var body []string
+	for i, sentence := range sentences(it.Body) {
+		if i > 0 && extra(sentence) {
+			continue
+		}
+		clauses := strings.Split(sentence, ", ")
+		kept := clauses[:1]
+		for _, c := range clauses[1:] {
+			if !extra(c) {
+				kept = append(kept, c)
+			}
+		}
+		text := strings.Join(kept, ", ")
+		if len(kept) < len(clauses) && !sentenceEnd.MatchString(text) {
+			text += "."
+		}
+		body = append(body, text)
+	}
+	if plain := it.with(it.Title, strings.Join(body, " ")); plain.Dictated(e) && !plain.loses(e) {
+		return plain
+	}
+	return it
+}
+
+func (it Item) dictate(e Episode) (Item, bool) {
 	// O código mostra que só o nome mudou: a regra antiga com o nome novo não depende do título do modelo e não perde o "acima de R$ 500".
 	named := it.with(it.renamed, it.renamed+".")
 	renamed := it.renamed != "" && named.Dictated(e) && !named.loses(e)
@@ -18,17 +66,21 @@ func (it Item) Dictate(e Episode) (Item, bool) {
 	if renamed {
 		return named, true
 	}
-	said := strings.TrimSpace(it.context(e.UserRequest))
+	said := strings.TrimSpace(listLabel.ReplaceAllString(strings.TrimSpace(it.context(e.UserRequest)), ""))
 	if said == "" {
 		return it, false
 	}
+	// Sem a primeira frase, "Período acima disso é recusado" fica sem dizer acima de quê.
+	headless := false
 	var body []string
-	for _, sentence := range sentences(it.Body) {
+	for i, sentence := range sentences(it.Body) {
 		if only := it.with(it.Title, sentence); only.Dictated(e) {
 			body = append(body, sentence)
+		} else if i == 0 {
+			headless = true
 		}
 	}
-	if plain := it.with(it.Title, strings.Join(body, " ")); len(body) > 0 && plain.Dictated(e) && !plain.loses(e) {
+	if plain := it.with(it.Title, strings.Join(body, " ")); len(body) > 0 && !headless && plain.Dictated(e) && !plain.loses(e) {
 		return plain, true
 	}
 	// Com o corpo copiado do pedido, um título que perdeu o "não" passaria despercebido: ele é conferido sozinho.

@@ -22,8 +22,8 @@ import (
 // estrito era o Google Vertex, que pode reter prompts sinalizados.
 var Models = []string{"openai/gpt-6-luna", "anthropic/claude-haiku-5.5"}
 
-// O raciocínio do modelo também conta neste limite; 1.500 cortaria a resposta no meio.
-const maxTokens = 4000
+// O raciocínio do modelo também conta neste limite; um CRUD novo rende perto de 20 itens.
+const maxTokens = 8000
 
 //go:embed system.md
 var SystemPrompt string
@@ -36,15 +36,19 @@ type ActiveFact struct {
 	TopicKey string
 	Title    string
 	Body     string
+	Kind     string
 }
 
 type Episode struct {
 	OccurredAt     time.Time
 	UserRequest    string
+	ChangedFiles   []string // um por linha, com a situação: inclui os que não couberam no diff
 	Diff           string
 	AssistantFinal string
 	ActiveFacts    []ActiveFact
 	ExistingTopics []string
+	Recorded       []string // o que a leitura das regras já tirou deste turno; só a segunda leitura usa
+	Rules          []string // os títulos das regras entre eles
 }
 
 type Evidence struct {
@@ -89,7 +93,7 @@ type Extraction struct {
 }
 
 // Um texto que contenha </diff> não pode fechar o bloco e passar a falar como instrução.
-var blockTag = regexp.MustCompile(`(?i)<(/?\s*(?:data_do_turno|pedido|diff|resposta_do_agente|fatos_ativos|topicos_existentes))`)
+var blockTag = regexp.MustCompile(`(?i)<(/?\s*(?:data_do_turno|pedido|arquivos_alterados|diff|resposta_do_agente|fatos_ativos|topicos_existentes|registrado_neste_turno))`)
 
 func UserMessage(e Episode) string {
 	var facts strings.Builder
@@ -104,9 +108,13 @@ func UserMessage(e Episode) string {
 		{"pedido", e.UserRequest}, {"diff", e.Diff}, {"resposta_do_agente", e.AssistantFinal},
 		{"fatos_ativos", facts.String()}, {"topicos_existentes", strings.Join(e.ExistingTopics, "\n")},
 	} {
-		fmt.Fprintf(&b, "<%s>\n%s\n</%s>\n", block[0], blockTag.ReplaceAllString(block[1], "‹$1"), block[0])
+		b.WriteString(promptBlock(block[0], block[1]))
 	}
 	return b.String()
+}
+
+func promptBlock(name, text string) string {
+	return fmt.Sprintf("<%s>\n%s\n</%s>\n", name, blockTag.ReplaceAllString(text, "‹$1"), name)
 }
 
 // Decode lê a resposta. Campo desconhecido, texto depois do JSON ou valor fora do schema invalida tudo.
@@ -163,7 +171,7 @@ const (
 	maxQuote      = 600
 	maxTitle      = 120
 	maxBody       = 4000
-	maxItems      = 12
+	maxItems      = 24
 	maxAnchors    = 3
 )
 
@@ -180,6 +188,22 @@ var (
 func cleanTopic(key string) string {
 	key = topicSeparators.ReplaceAllString(withoutAccent.Replace(strings.ToLower(strings.TrimSpace(key))), "-")
 	return strings.Trim(topicEdges.ReplaceAllString(key, "."), "-.")
+}
+
+// withoutValue tira da chave o número do valor: "paginacao-20-itens" continuaria com esse nome depois de a regra virar 50.
+func withoutValue(key string) string {
+	parts := strings.Split(key, ".")
+	for i, part := range parts {
+		words := slices.DeleteFunc(strings.Split(part, "-"), func(w string) bool {
+			_, err := strconv.Atoi(w)
+			n, spoken := units[w]
+			return err == nil || (spoken && n != "1")
+		})
+		if len(words) > 0 {
+			parts[i] = strings.Join(words, "-")
+		}
+	}
+	return strings.Join(parts, ".")
 }
 
 // Verify confere cada item contra o episódio e contra os limites do banco. O que não se sustenta sai, com o motivo;
@@ -204,7 +228,9 @@ func (it Item) verify(e Episode) (Item, error) {
 	if it.Confidence < minConfidence || it.Confidence > 1 {
 		return Item{}, fmt.Errorf("confiança %.2f", it.Confidence)
 	}
-	it.TopicKey = cleanTopic(it.TopicKey)
+	if it.TopicKey = cleanTopic(it.TopicKey); !slices.Contains(e.ExistingTopics, it.TopicKey) {
+		it.TopicKey = withoutValue(it.TopicKey)
+	}
 	it.Title, it.Body = collapse(withoutNUL(it.Title)), strings.TrimSpace(withoutNUL(it.Body))
 	if !topicFormat.MatchString(it.TopicKey) {
 		return Item{}, fmt.Errorf("topic_key inválido: %q", it.TopicKey)

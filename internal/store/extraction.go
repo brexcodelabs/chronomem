@@ -18,6 +18,7 @@ const (
 	extractionTx    = 20 * time.Second
 	maxFacts        = 40
 	maxTopics       = 300
+	maxChangedFiles = 200
 	maxPromptText   = 64 << 10
 	maxNote         = 2000
 )
@@ -52,9 +53,12 @@ func (s *Store) ClaimEpisode(ctx context.Context) (*Job, error) {
 		                         AND (p.next_attempt_at > now() OR (p.occurred_at, p.id) < (q.occurred_at, q.id)))
 		    ORDER BY q.next_attempt_at, q.occurred_at, q.id LIMIT 1 FOR UPDATE SKIP LOCKED)
 		RETURNING id::text, project_id::text, module_id::text, occurred_at, attempts, idempotency_key, intent_pasted,
-		          user_intent, diff, assistant_final`, extractionLease).
+		          user_intent, diff, assistant_final,
+		          ARRAY(SELECT concat_ws(' ', f->>'status', f->>'path', '+' || (f->>'added'), '-' || (f->>'removed'))
+		                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(diff_stat->'files') = 'array' THEN diff_stat->'files' ELSE '[]' END)
+		                       WITH ORDINALITY AS x(f, n) ORDER BY n LIMIT $2)`, extractionLease, maxChangedFiles).
 		Scan(&j.EpisodeID, &j.ProjectID, &j.ModuleID, &j.OccurredAt, &j.Attempts, &key, &pasted,
-			&j.Episode.UserRequest, &j.Episode.Diff, &j.Episode.AssistantFinal)
+			&j.Episode.UserRequest, &j.Episode.Diff, &j.Episode.AssistantFinal, &j.Episode.ChangedFiles)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -75,7 +79,7 @@ func (s *Store) ClaimEpisode(ctx context.Context) (*Job, error) {
 // loadFacts põe primeiro os fatos que a busca liga ao pedido; depois as regras e o que é mais novo.
 func (s *Store) loadFacts(ctx context.Context, j *Job) error {
 	rows, err := s.pool.Query(ctx, `
-		SELECT m.ref, t.key, m.title, m.body
+		SELECT m.ref, t.key, m.title, m.body, m.kind::text
 		  FROM memory_items m JOIN topics t ON t.id = m.topic_id
 		  LEFT JOIN mem_search($1, $3, p_module => $2, p_limit => 25) WITH ORDINALITY
 		       AS f(ref, title, kind, origin, needs_review, token_cost, valid_from, score, found_by, n) ON f.ref = m.ref
